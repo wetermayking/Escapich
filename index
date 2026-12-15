@@ -1,0 +1,3238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пиксельный Побег: Стройка и Пейнтбол</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Press Start 2P', monospace;
+            color: #fff;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* UI Оверлеи */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 18, 25, 0.85);
+            z-index: 50;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: clamp(18px, 4vw, 36px);
+            color: #ffcc00;
+            text-shadow: 4px 4px 0 #b83b00;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+
+        p {
+            font-size: clamp(10px, 2vw, 14px);
+            color: #ddd;
+            max-width: 650px;
+            line-height: 1.7;
+            margin-bottom: 25px;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #ff5533 0%, #cc2200 100%);
+            border: 4px solid #fff;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(12px, 2.5vw, 18px);
+            padding: 16px 32px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #660000;
+            transition: transform 0.1s;
+            border-radius: 6px;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #660000;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 15px 20px;
+            gap: 10px;
+        }
+
+        .hud-box {
+            background: rgba(0, 0, 0, 0.65);
+            border: 3px solid #fff;
+            padding: 10px 14px;
+            font-size: clamp(9px, 1.8vw, 13px);
+            border-radius: 4px;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        #health-bar-wrap {
+            width: 150px;
+            height: 16px;
+            background: #333;
+            border: 2px solid #fff;
+            margin-top: 6px;
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: #22ee55;
+            transition: width 0.2s, background 0.2s;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 2px #000;
+        }
+
+        #crosshair::before {
+            top: 7px;
+            left: 0;
+            width: 16px;
+            height: 2px;
+        }
+
+        #crosshair::after {
+            top: 0;
+            left: 7px;
+            width: 2px;
+            height: 16px;
+        }
+
+        #prompt-box {
+            position: absolute;
+            top: 62%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            border: 3px solid #ffcc00;
+            color: #ffcc00;
+            padding: 10px 18px;
+            font-size: clamp(10px, 2vw, 14px);
+            text-align: center;
+            border-radius: 4px;
+            animation: pulse 1s infinite alternate;
+        }
+
+        #alert-banner {
+            position: absolute;
+            top: 24%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: clamp(20px, 5vw, 48px);
+            color: #ff2222;
+            text-shadow: 4px 4px 0 #000, -2px -2px 0 #fff;
+            animation: blinkFast 0.35s infinite alternate;
+            text-align: center;
+            max-width: 90vw;
+        }
+
+        /* Полоса здоровья босса-вертолёта */
+        #boss-hud {
+            position: absolute;
+            top: 75px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(460px, 82vw);
+            background: rgba(0, 0, 0, 0.78);
+            border: 3px solid #ff3333;
+            padding: 8px 14px;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        #boss-hp-wrap {
+            width: 100%;
+            height: 16px;
+            background: #2b0808;
+            border: 2px solid #fff;
+            margin-top: 6px;
+        }
+
+        #boss-hp-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff2222, #ff8800);
+            transition: width 0.15s;
+        }
+
+        @keyframes pulse {
+            from { transform: translate(-50%, -50%) scale(0.97); }
+            to { transform: translate(-50%, -50%) scale(1.03); }
+        }
+
+        @keyframes blinkFast {
+            from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            to { opacity: 0.4; transform: translate(-50%, -50%) scale(1.08); }
+        }
+
+        /* Эффекты попадания краски на экран */
+        #splatter-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            overflow: hidden;
+        }
+
+        .screen-splat {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.75;
+            filter: blur(2px);
+            animation: fadeSplat 2.5s forwards;
+        }
+
+        @keyframes fadeSplat {
+            0% { transform: scale(0.4); opacity: 0.85; }
+            20% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 0; }
+        }
+
+        /* Сенсорное управление для телефонов и планшетов */
+        #mobile-controls {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        #joystick-zone {
+            position: absolute;
+            bottom: 25px;
+            left: 25px;
+            width: 130px;
+            height: 130px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 3px solid rgba(255, 255, 255, 0.45);
+            border-radius: 50%;
+            pointer-events: auto;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 52px;
+            height: 52px;
+            margin-left: -26px;
+            margin-top: -26px;
+            background: rgba(255, 204, 0, 0.85);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        #look-zone {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 55%;
+            height: 100%;
+            pointer-events: auto;
+        }
+
+        #action-buttons {
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            display: flex;
+            gap: 15px;
+            pointer-events: auto;
+            z-index: 35;
+        }
+
+        .touch-btn {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            background: rgba(255, 68, 34, 0.85);
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.6);
+            line-height: 1.3;
+        }
+
+        .touch-btn:active {
+            transform: translateY(3px);
+            background: rgba(255, 180, 0, 0.95);
+        }
+
+        /* Предупреждение о портретной ориентации */
+        #orientation-warning {
+            position: fixed;
+            inset: 0;
+            background: #111;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 25px;
+        }
+
+        @media screen and (orientation: portrait) and (max-width: 900px) {
+            #orientation-warning {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Предупреждение повернуть экран -->
+    <div id="orientation-warning">
+        <div style="font-size: 48px; margin-bottom: 20px;">📱🔄</div>
+        <h1 style="font-size: 18px;">ПОВЕРНИТЕ ЭКРАН</h1>
+        <p>Для комфортной игры переверните телефон в горизонтальное (альбомное) положение.</p>
+    </div>
+
+    <!-- Игровой холст -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Брызги краски на экране -->
+    <div id="splatter-overlay"></div>
+
+    <!-- Игровой интерфейс (HUD) -->
+    <div id="hud" class="hidden">
+        <div class="hud-top">
+            <div class="hud-box">
+                <div id="mission-text">ЦЕЛЬ: СЛОМАЙ НЕСУЩИЙ СТОЛБ</div>
+                <div id="sub-objective" style="color: #ffcc00; margin-top: 6px;">УДАРОВ: 0 / 4</div>
+            </div>
+            <div class="hud-box" style="text-align: right;">
+                <div id="score-text">ОЧКИ: 0</div>
+                <div id="health-bar-wrap">
+                    <div id="health-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="crosshair"></div>
+        <div id="boss-hud" class="hidden">
+            <div style="font-size: clamp(9px, 1.8vw, 13px); color: #ff5555;">ПОЛИЦЕЙСКИЙ ВЕРТОЛЁТ</div>
+            <div id="boss-hp-wrap">
+                <div id="boss-hp-bar"></div>
+            </div>
+        </div>
+        <div id="prompt-box" class="hidden">[ЛКМ / УДАР] СЛОМАТЬ СТОЛБ</div>
+        <div id="alert-banner" class="hidden">БЕГИ!</div>
+    </div>
+
+    <!-- Сенсорное управление -->
+    <div id="mobile-controls" class="hidden">
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+        <div id="look-zone"></div>
+        <div id="action-buttons">
+            <button id="btn-jump" class="touch-btn" style="background: rgba(50, 150, 255, 0.85);">ПРЫЖОК</button>
+            <button id="btn-action" class="touch-btn">УДАР / ОГОНЬ</button>
+        </div>
+    </div>
+
+    <!-- Стартовый экран -->
+    <div id="start-screen" class="overlay">
+        <h1>ПИКСЕЛЬНЫЙ ПОБЕГ:<br>СТРОЙКА И ПЕЙНТБОЛ</h1>
+        <p>
+            1. Разбей несущий столб на стройке молотком и убеги от полиции в машину, пока тебя не арестовали.<br>
+            2. Доберись по трассе до огромного комплекса, возьми пейнтбольный маркер и отбей атаку копов.<br>
+            3. Успей запрыгнуть в лифт до того, как ворвётся толпа, и сбей на крыше полицейский вертолёт!
+        </p>
+        <p style="color: #ffcc00; font-size: 11px;">
+            ПК: WASD — ход/руль, Мышь — обзор, ЛКМ / E — действие/огонь, Пробел — прыжок<br>
+            Телефон: Левый стик — движение, Правая часть экрана — обзор, Кнопки — действие
+        </p>
+        <button id="start-btn" class="btn">НАЧАТЬ ИГРУ</button>
+    </div>
+
+    <!-- Экран окончания / победы -->
+    <div id="end-screen" class="overlay hidden">
+        <h1 id="end-title">ПОБЕДА!</h1>
+        <p id="end-desc">Ты успешно ушёл от погони и сбил полицейский вертолёт!</p>
+        <p id="final-score" style="color: #22ee55; font-size: 16px;">ИТОГОВЫЙ СЧЁТ: 0</p>
+        <button id="restart-btn" class="btn">ИГРАТЬ СНОВА</button>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API)
+        // =========================================================================
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.sirenInterval = null;
+                this.rotorInterval = null;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playHammerHit(pitchMult = 1.0) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Металлический/каменный удар
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160 * pitchMult, now);
+                osc.frequency.exponentialRampToValueAtTime(35, now + 0.18);
+
+                gain.gain.setValueAtTime(0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+
+                // Шум крошащегося кирпича
+                this.playNoise(0.15, 800, 0.4);
+            }
+
+            playCollapse() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Глубокий грохот обрушения
+                this.playNoise(2.4, 220, 0.9);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(75, now);
+                osc.frequency.linearRampToValueAtTime(22, now + 2.2);
+                gain.gain.setValueAtTime(0.8, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 2.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 2.3);
+            }
+
+            playNoise(duration, filterFreq, volume) {
+                if (!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = filterFreq;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+
+            startSiren() {
+                if (!this.ctx || this.sirenInterval) return;
+                let high = false;
+                const beep = () => {
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(high ? 880 : 620, now);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.34);
+                    high = !high;
+                };
+                beep();
+                this.sirenInterval = setInterval(beep, 360);
+            }
+
+            stopSiren() {
+                if (this.sirenInterval) {
+                    clearInterval(this.sirenInterval);
+                    this.sirenInterval = null;
+                }
+            }
+
+            startEngine() {
+                if (!this.ctx || this.engineOsc) return;
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineGain = this.ctx.createGain();
+                this.engineOsc.type = 'sawtooth';
+                this.engineOsc.frequency.value = 55;
+                this.engineGain.gain.value = 0.14;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 180;
+
+                this.engineOsc.connect(filter);
+                filter.connect(this.engineGain);
+                this.engineGain.connect(this.ctx.destination);
+                this.engineOsc.start();
+            }
+
+            updateEngine(speedRatio) {
+                if (this.engineOsc && this.ctx) {
+                    this.engineOsc.frequency.setTargetAtTime(50 + speedRatio * 75, this.ctx.currentTime, 0.1);
+                }
+            }
+
+            stopEngine() {
+                if (this.engineOsc) {
+                    try { this.engineOsc.stop(); } catch (e) {}
+                    this.engineOsc = null;
+                    this.engineGain = null;
+                }
+            }
+
+            playPaintballShot(isPlayer = true) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const base = isPlayer ? 480 : 360;
+                osc.frequency.setValueAtTime(base, now);
+                osc.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+
+                gain.gain.setValueAtTime(isPlayer ? 0.35 : 0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+
+                this.playNoise(0.06, 2200, isPlayer ? 0.25 : 0.12);
+            }
+
+            playSplat() {
+                if (!this.ctx) return;
+                this.playNoise(0.12, 1200, 0.35);
+            }
+
+            playPickup() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(660, now + 0.08);
+                osc.frequency.setValueAtTime(880, now + 0.16);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            }
+
+            playDoorOpen() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.playNoise(0.6, 320, 0.45);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(95, now);
+                osc.frequency.linearRampToValueAtTime(140, now + 0.6);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.62);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.62);
+            }
+
+            playElevatorRide() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.linearRampToValueAtTime(175, now + 2.6);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 2.8);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 2.8);
+            }
+
+            playRocketLaunch() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.playNoise(0.45, 950, 0.45);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.45);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+
+            playExplosion() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.playNoise(0.95, 240, 0.85);
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(90, now);
+                osc.frequency.exponentialRampToValueAtTime(18, now + 0.9);
+                gain.gain.setValueAtTime(0.65, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.92);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.92);
+            }
+
+            startRotor() {
+                if (!this.ctx || this.rotorInterval) return;
+                const chop = () => {
+                    if (!this.ctx) return;
+                    this.playNoise(0.07, 170, 0.28);
+                };
+                chop();
+                this.rotorInterval = setInterval(chop, 115);
+            }
+
+            stopRotor() {
+                if (this.rotorInterval) {
+                    clearInterval(this.rotorInterval);
+                    this.rotorInterval = null;
+                }
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // =========================================================================
+        // 2. ГЕНЕРАТОР ПИКСЕЛЬНЫХ ТЕКСТУР (CANVAS TEXTURE)
+        // =========================================================================
+        function createPixelTexture(type, crackLevel = 0) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+
+            if (type === 'grey_brick') {
+                ctx.fillStyle = '#6c7075';
+                ctx.fillRect(0, 0, 32, 32);
+                // Швы раствора
+                ctx.fillStyle = '#4a4d52';
+                for (let y = 0; y < 32; y += 8) {
+                    ctx.fillRect(0, y, 32, 1);
+                    const offset = (y / 8) % 2 === 0 ? 0 : 8;
+                    for (let x = offset; x < 32; x += 16) {
+                        ctx.fillRect(x, y, 1, 8);
+                    }
+                }
+                // Пиксельный шум на кирпичах
+                for (let i = 0; i < 65; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#7d8288' : '#5b5e63';
+                    ctx.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1);
+                }
+                // Трещины для главного столба
+                if (crackLevel > 0) {
+                    ctx.fillStyle = '#18181a';
+                    ctx.fillRect(14, 4, 2, 6 * crackLevel);
+                    ctx.fillRect(12, 8, 2, 4 * crackLevel);
+                    if (crackLevel >= 2) {
+                        ctx.fillRect(16, 12, 3, 10);
+                        ctx.fillRect(8, 16, 6, 2);
+                    }
+                    if (crackLevel >= 3) {
+                        ctx.fillRect(6, 6, 2, 20);
+                        ctx.fillRect(20, 10, 3, 18);
+                        ctx.fillRect(10, 24, 14, 2);
+                    }
+                }
+            } else if (type === 'concrete') {
+                ctx.fillStyle = '#525558';
+                ctx.fillRect(0, 0, 32, 32);
+                for (let i = 0; i < 120; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#5e6266' : '#434649';
+                    ctx.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 2, 2);
+                }
+            } else if (type === 'wood') {
+                ctx.fillStyle = '#8b5a2b';
+                ctx.fillRect(0, 0, 32, 32);
+                ctx.fillStyle = '#6b421c';
+                for (let y = 0; y < 32; y += 4) {
+                    ctx.fillRect(0, y, 32, 1);
+                }
+            } else if (type === 'asphalt') {
+                ctx.fillStyle = '#26282c';
+                ctx.fillRect(0, 0, 32, 32);
+                for (let i = 0; i < 90; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#32353a' : '#1b1d20';
+                    ctx.fillRect(Math.floor(Math.random() * 32), Math.floor(Math.random() * 32), 1, 1);
+                }
+                // Разметка
+                ctx.fillStyle = '#e6c229';
+                ctx.fillRect(15, 2, 2, 10);
+                ctx.fillRect(15, 18, 2, 10);
+            } else if (type === 'warehouse_wall') {
+                ctx.fillStyle = '#474f59';
+                ctx.fillRect(0, 0, 32, 32);
+                ctx.fillStyle = '#363d45';
+                for (let x = 0; x < 32; x += 4) {
+                    ctx.fillRect(x, 0, 2, 32);
+                }
+                // Ржавчина
+                ctx.fillStyle = '#6e472b';
+                ctx.fillRect(4, 24, 6, 4);
+                ctx.fillRect(20, 26, 8, 5);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const textures = {
+            brick0: createPixelTexture('grey_brick', 0),
+            brick1: createPixelTexture('grey_brick', 1),
+            brick2: createPixelTexture('grey_brick', 2),
+            brick3: createPixelTexture('grey_brick', 3),
+            concrete: createPixelTexture('concrete'),
+            wood: createPixelTexture('wood'),
+            asphalt: createPixelTexture('asphalt'),
+            warehouse: createPixelTexture('warehouse_wall')
+        };
+
+        // =========================================================================
+        // 3. НАСТРОЙКА СЦЕНЫ И РЕНДЕРИНГА THREE.JS
+        // =========================================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * 0.65); // Пиксельный ретро-эффект
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7ec0ee);
+        scene.fog = new THREE.Fog(0x7ec0ee, 15, 85);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 150);
+        camera.rotation.order = 'YXZ';
+
+        // Освещение
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff5e0, 0.75);
+        dirLight.position.set(20, 40, 15);
+        scene.add(dirLight);
+
+        // Контейнер для объектов текущего этапа
+        let worldGroup = new THREE.Group();
+        scene.add(worldGroup);
+
+        // =========================================================================
+        // 4. СОСТОЯНИЕ ИГРЫ И ПЕРЕМЕННЫЕ
+        // =========================================================================
+        const GAME_STATES = {
+            MENU: 'MENU',
+            STAGE1_SITE: 'STAGE1_SITE',
+            STAGE1_COLLAPSE: 'STAGE1_COLLAPSE',
+            STAGE2_ESCAPE_RUN: 'STAGE2_ESCAPE_RUN',
+            ARREST_CUTSCENE: 'ARREST_CUTSCENE',
+            STAGE2_DRIVING: 'STAGE2_DRIVING',
+            STAGE3_BUILDING: 'STAGE3_BUILDING',
+            STAGE3_ELEVATOR_CUTSCENE: 'STAGE3_ELEVATOR_CUTSCENE',
+            STAGE4_ROOFTOP_BOSS: 'STAGE4_ROOFTOP_BOSS',
+            HELI_CRASH_CUTSCENE: 'HELI_CRASH_CUTSCENE',
+            GAME_OVER: 'GAME_OVER'
+        };
+
+        let state = GAME_STATES.MENU;
+        let score = 0;
+        let health = 100;
+        let pillarHits = 0;
+        const MAX_PILLAR_HITS = 4;
+
+        // Физика игрока
+        const player = {
+            pos: new THREE.Vector3(0, 1.7, 9),
+            vel: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: 0,
+            onGround: true,
+            speed: 7.8,
+            radius: 0.45
+        };
+
+        // Коллайдеры стен (AABB)
+        let colliders = [];
+
+        // Динамические объекты
+        let mainPillar = null;
+        let collapsibleBlocks = [];
+        let particles = [];
+        let policeCars = [];
+        let cops = [];
+        let getawayCar = null;
+        let paintballs = [];
+        let rockets = [];
+        let markerPickup = null;
+        let hasMarker = false;
+        let copsDefeated = 0;
+        const TARGET_COPS_WAVE1 = 10;
+        let spawnTimer = 0;
+
+        // Сцена ареста
+        let arrestTimer = 0;
+        let arrestTargetCar = null;
+
+        // Здание, дверь и лифт (Этап 3)
+        let hallDoorMesh = null;
+        let hallDoorCollider = null;
+        let hallDoorUnlocked = false;
+        let hallDoorOpen = false;
+        let elevatorLeftDoor = null;
+        let elevatorRightDoor = null;
+        let elevatorCutsceneTimer = 0;
+
+        // Этап 4: Крыша и Вертолёт
+        let helicopter = null;
+        let heliHP = 100;
+        const MAX_HELI_HP = 100;
+        let heliAngle = 0;
+        let heliShootTimer = 2.0;
+        let heliCrashTimer = 0;
+
+        // Погоня на трассе
+        let roadSegments = [];
+        let chasePoliceCars = [];
+        let driveDistance = 0;
+        const TARGET_DRIVE_DISTANCE = 250;
+        let carSteerX = 0;
+        let screenShake = 0;
+
+        // Оружие/инструмент в руке
+        const handGroup = new THREE.Group();
+        camera.add(handGroup);
+        scene.add(camera);
+
+        let hammerMesh = null;
+        let markerMesh = null;
+        let carCockpitMesh = null;
+        let swingAnim = 0;
+        let recoilAnim = 0;
+
+        // =========================================================================
+        // 5. СОЗДАНИЕ МОДЕЛЕЙ ОТ ПЕРВОГО ЛИЦА (МОЛОТОК, МАРКЕР, САЛОН АВТО)
+        // =========================================================================
+        function buildFirstPersonModels() {
+            // 1. Пиксельный молоток
+            hammerMesh = new THREE.Group();
+            const handleMat = new THREE.MeshLambertMaterial({ map: textures.wood });
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.06), handleMat);
+            handle.position.set(0, -0.1, 0);
+            hammerMesh.add(handle);
+
+            const headMat = new THREE.MeshLambertMaterial({ color: 0x333840 });
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.26), headMat);
+            head.position.set(0, 0.12, 0);
+            hammerMesh.add(head);
+
+            hammerMesh.position.set(0.36, -0.32, -0.52);
+            hammerMesh.rotation.set(0.2, -0.2, 0.15);
+            handGroup.add(hammerMesh);
+
+            // 2. Пейнтбольный маркер
+            markerMesh = new THREE.Group();
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff5500 });
+            const barrelMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+            const hopperMat = new THREE.MeshLambertMaterial({ color: 0x00ccff });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.36), bodyMat);
+            markerMesh.add(body);
+
+            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.28), barrelMat);
+            barrel.position.set(0, 0.02, -0.28);
+            markerMesh.add(barrel);
+
+            // Баллон с шариками сверху
+            const hopper = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.15), hopperMat);
+            hopper.position.set(0.04, 0.11, -0.05);
+            markerMesh.add(hopper);
+
+            // Газовый баллон сзади
+            const tank = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.18), barrelMat);
+            tank.position.set(0, -0.05, 0.22);
+            markerMesh.add(tank);
+
+            markerMesh.position.set(0.34, -0.28, -0.48);
+            markerMesh.visible = false;
+            handGroup.add(markerMesh);
+
+            // 3. Руль и торпеда машины (для этапа погони)
+            carCockpitMesh = new THREE.Group();
+            const dashMat = new THREE.MeshLambertMaterial({ color: 0x1d2026 });
+            const dash = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.5), dashMat);
+            dash.position.set(0, -0.58, -0.65);
+            carCockpitMesh.add(dash);
+
+            const wheelGroup = new THREE.Group();
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+            const rimTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.05), wheelMat);
+            rimTop.position.y = 0.15;
+            const rimBot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.05), wheelMat);
+            rimBot.position.y = -0.15;
+            const rimLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.05), wheelMat);
+            rimLeft.position.x = -0.15;
+            const rimRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.05), wheelMat);
+            rimRight.position.x = 0.15;
+            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.04), wheelMat);
+            wheelGroup.add(rimTop, rimBot, rimLeft, rimRight, spoke);
+            wheelGroup.position.set(-0.25, -0.35, -0.48);
+            wheelGroup.rotation.x = -0.35;
+            carCockpitMesh.add(wheelGroup);
+            carCockpitMesh.userData.wheel = wheelGroup;
+
+            // Стойки лобового стекла
+            const pillarLeft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), dashMat);
+            pillarLeft.position.set(-0.72, 0.0, -0.58);
+            pillarLeft.rotation.z = -0.15;
+            const pillarRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), dashMat);
+            pillarRight.position.set(0.72, 0.0, -0.58);
+            pillarRight.rotation.z = 0.15;
+            carCockpitMesh.add(pillarLeft, pillarRight);
+
+            carCockpitMesh.visible = false;
+            handGroup.add(carCockpitMesh);
+        }
+
+        buildFirstPersonModels();
+
+        // =========================================================================
+        // 6. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ СОЗДАНИЯ ОБЪЕКТОВ (МАШИНЫ, КОПЫ, ЧАСТИЦЫ)
+        // =========================================================================
+        function createPixelCar(isPolice = true) {
+            const car = new THREE.Group();
+            const bodyColor = isPolice ? 0x1a2639 : 0xd9381e;
+            const bodyMat = new THREE.MeshLambertMaterial({ color: bodyColor });
+            const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf0f4f8 });
+            const glassMat = new THREE.MeshLambertMaterial({ color: 0x111822 });
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+
+            // Нижний корпус
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 4.4), bodyMat);
+            chassis.position.y = 0.65;
+            car.add(chassis);
+
+            if (isPolice) {
+                // Белые двери полиции
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.65, 1.8), whiteMat);
+                stripe.position.y = 0.65;
+                car.add(stripe);
+            }
+
+            // Кабина
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 2.2), isPolice ? whiteMat : bodyMat);
+            cabin.position.set(0, 1.32, -0.2);
+            car.add(cabin);
+
+            // Стёкла
+            const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.5, 2.26), glassMat);
+            windshield.position.set(0, 1.32, -0.2);
+            car.add(windshield);
+
+            // Колёса
+            const wheelGeo = new THREE.BoxGeometry(0.35, 0.65, 0.65);
+            const positions = [
+                [-1.1, 0.35, 1.35], [1.1, 0.35, 1.35],
+                [-1.1, 0.35, -1.35], [1.1, 0.35, -1.35]
+            ];
+            positions.forEach(p => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(...p);
+                car.add(w);
+            });
+
+            // Мигалки для полиции
+            if (isPolice) {
+                const redLight = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.18, 0.25),
+                    new THREE.MeshBasicMaterial({ color: 0xff0000 })
+                );
+                redLight.position.set(-0.4, 1.72, -0.2);
+                const blueLight = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.45, 0.18, 0.25),
+                    new THREE.MeshBasicMaterial({ color: 0x0066ff })
+                );
+                blueLight.position.set(0.4, 1.72, -0.2);
+                car.add(redLight, blueLight);
+                car.userData.redLight = redLight;
+                car.userData.blueLight = blueLight;
+            }
+
+            return car;
+        }
+
+        function createPixelCop(x, z) {
+            const cop = new THREE.Group();
+            const uniformMat = new THREE.MeshLambertMaterial({ color: 0x1e3a6e });
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+            const hatMat = new THREE.MeshLambertMaterial({ color: 0x102244 });
+            const gunMat = new THREE.MeshLambertMaterial({ color: 0xffaa00 });
+
+            // Ноги
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.75, 0.24), uniformMat);
+            leftLeg.position.set(-0.15, 0.375, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.75, 0.24), uniformMat);
+            rightLeg.position.set(0.15, 0.375, 0);
+
+            // Торс
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.75, 0.34), uniformMat);
+            torso.position.set(0, 1.12, 0);
+
+            // Голова и фуражка
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
+            head.position.set(0, 1.72, 0);
+            const hat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.48), hatMat);
+            hat.position.set(0, 1.98, 0.02);
+
+            // Пейнтбольный маркер у копа
+            const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.15, 0.55), gunMat);
+            gun.position.set(0.32, 1.15, 0.35);
+
+            cop.add(leftLeg, rightLeg, torso, head, hat, gun);
+            cop.position.set(x, 0, z);
+
+            cop.userData = {
+                hp: 3,
+                shootCooldown: 1.2 + Math.random() * 1.5,
+                walkPhase: Math.random() * Math.PI * 2,
+                leftLeg,
+                rightLeg,
+                torso
+            };
+
+            worldGroup.add(cop);
+            cops.push(cop);
+            return cop;
+        }
+
+        function spawnParticles(pos, color, count = 12, speed = 5) {
+            const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+            const mat = new THREE.MeshLambertMaterial({ color });
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                p.position.x += (Math.random() - 0.5) * 0.6;
+                p.position.y += (Math.random() - 0.5) * 0.6;
+                p.position.z += (Math.random() - 0.5) * 0.6;
+                p.userData = {
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * speed,
+                        Math.random() * speed * 0.8 + 1.5,
+                        (Math.random() - 0.5) * speed
+                    ),
+                    life: 0.7 + Math.random() * 0.5
+                };
+                worldGroup.add(p);
+                particles.push(p);
+            }
+        }
+
+        function addWallCollider(x, z, w, d) {
+            colliders.push({
+                minX: x - w / 2,
+                maxX: x + w / 2,
+                minZ: z - d / 2,
+                maxZ: z + d / 2
+            });
+        }
+
+        function clearWorld() {
+            scene.remove(worldGroup);
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+            colliders = [];
+            collapsibleBlocks = [];
+            particles = [];
+            policeCars = [];
+            cops = [];
+            paintballs = [];
+            rockets = [];
+            roadSegments = [];
+            chasePoliceCars = [];
+            mainPillar = null;
+            getawayCar = null;
+            markerPickup = null;
+            hallDoorMesh = null;
+            hallDoorCollider = null;
+            elevatorLeftDoor = null;
+            elevatorRightDoor = null;
+            helicopter = null;
+            document.getElementById('boss-hud').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 7. ПОСТРОЕНИЕ ЭТАПА 1: СТРОИТЕЛЬНАЯ ПЛОЩАДКА
+        // =========================================================================
+        function setupStage1() {
+            clearWorld();
+            state = GAME_STATES.STAGE1_SITE;
+            pillarHits = 0;
+            health = 100;
+            score = 0;
+            hasMarker = false;
+            copsDefeated = 0;
+
+            scene.background = new THREE.Color(0x7ec0ee);
+            scene.fog = new THREE.Fog(0x7ec0ee, 20, 90);
+
+            hammerMesh.visible = true;
+            markerMesh.visible = false;
+            carCockpitMesh.visible = false;
+
+            player.pos.set(0, 1.7, 10);
+            player.vel.set(0, 0, 0);
+            player.yaw = 0;
+            player.pitch = 0;
+
+            // Бетонная площадка стройки
+            const groundTex = textures.concrete.clone();
+            groundTex.repeat.set(16, 16);
+            groundTex.needsUpdate = true;
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(44, 44),
+                new THREE.MeshLambertMaterial({ map: groundTex })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            worldGroup.add(ground);
+
+            // Забор по периметру с выходом сзади (z = 18)
+            const fenceMat = new THREE.MeshLambertMaterial({ map: textures.wood });
+            const makeWall = (x, y, z, w, h, d, mat, addCol = true, collapsible = false) => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                mesh.position.set(x, y, z);
+                worldGroup.add(mesh);
+                if (addCol) addWallCollider(x, z, w, d);
+                if (collapsible) {
+                    mesh.userData = {
+                        vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6),
+                        rotVel: new THREE.Vector3(Math.random() * 4, Math.random() * 4, Math.random() * 4)
+                    };
+                    collapsibleBlocks.push(mesh);
+                }
+                return mesh;
+            };
+
+            // Внешний забор стройки
+            makeWall(0, 1.5, -18, 36, 3, 0.5, fenceMat);
+            makeWall(-18, 1.5, 0, 0.5, 3, 36, fenceMat);
+            makeWall(18, 1.5, 0, 0.5, 3, 36, fenceMat);
+            // Передний забор с широким проёмом для выезда
+            makeWall(-11, 1.5, 18, 14, 3, 0.5, fenceMat);
+            makeWall(11, 1.5, 18, 14, 3, 0.5, fenceMat);
+
+            // Дорога снаружи стройки и машина для побега!
+            const road = new THREE.Mesh(
+                new THREE.PlaneGeometry(60, 10),
+                new THREE.MeshLambertMaterial({ map: textures.asphalt })
+            );
+            road.rotation.x = -Math.PI / 2;
+            road.position.set(0, 0.02, 24);
+            worldGroup.add(road);
+
+            getawayCar = createPixelCar(false);
+            getawayCar.position.set(0, 0, 22.5);
+            getawayCar.rotation.y = Math.PI / 2;
+            worldGroup.add(getawayCar);
+
+            // Строящееся здание из серых пиксельных кирпичных стен (в центре z = -2)
+            const brickMat = new THREE.MeshLambertMaterial({ map: textures.brick0 });
+
+            // Главный несущий столб в центре (0, 2.5, 1)
+            mainPillar = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 5.0, 1.4),
+                new THREE.MeshLambertMaterial({ map: textures.brick0 })
+            );
+            mainPillar.position.set(0, 2.5, 1);
+            worldGroup.add(mainPillar);
+            addWallCollider(0, 1, 1.4, 1.4);
+
+            // Остальные колонны, серые кирпичные стены и перекрытия второго этажа
+            const buildStructure = () => {
+                // Боковые серые кирпичные стены из отдельных блоков для эффектного обрушения
+                for (let row = 0; row < 4; row++) {
+                    const y = 0.65 + row * 1.3;
+                    // Левая стена
+                    for (let z = -7; z <= 1; z += 2) {
+                        makeWall(-6, y, z, 0.8, 1.25, 1.9, brickMat, row === 0, true);
+                    }
+                    // Правая стена
+                    for (let z = -7; z <= 1; z += 2) {
+                        makeWall(6, y, z, 0.8, 1.25, 1.9, brickMat, row === 0, true);
+                    }
+                    // Задняя стена
+                    for (let x = -5; x <= 5; x += 2) {
+                        makeWall(x, y, -8, 1.9, 1.25, 0.8, brickMat, row === 0, true);
+                    }
+                }
+
+                // Крыша / балки перекрытия
+                for (let x = -5; x <= 5; x += 2.5) {
+                    for (let z = -7; z <= 1; z += 2.5) {
+                        makeWall(x, 5.3, z, 2.4, 0.45, 2.4, brickMat, false, true);
+                    }
+                }
+
+                // Строительные леса сбоку
+                makeWall(-8.5, 2.0, -3, 0.2, 4.0, 0.2, fenceMat, true, true);
+                makeWall(-8.5, 2.0, 0, 0.2, 4.0, 0.2, fenceMat, true, true);
+                makeWall(-8.5, 2.2, -1.5, 1.2, 0.15, 3.6, fenceMat, false, true);
+            };
+            buildStructure();
+
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 8. ЗАПУСК ОБРУШЕНИЯ И ПРИЕЗД ПОЛИЦИИ (ПЕРЕХОД В ЭТАП 2)
+        // =========================================================================
+        function triggerBuildingCollapse() {
+            state = GAME_STATES.STAGE1_COLLAPSE;
+            sfx.playCollapse();
+            screenShake = 1.6;
+            score += 250;
+
+            // Удаляем целый главный столб и заменяем разлетающимися кусками
+            if (mainPillar) {
+                spawnParticles(mainPillar.position, 0x777b80, 35, 9);
+                worldGroup.remove(mainPillar);
+                mainPillar = null;
+            }
+
+            // Очищаем коллайдеры внутри стройки (оставляем только внешний забор)
+            colliders = colliders.filter(c => Math.abs(c.minX) > 10 || Math.abs(c.maxX) > 10 || c.minZ < -15 || c.maxZ > 15);
+
+            // Придаём импульс всем блокам здания
+            collapsibleBlocks.forEach(b => {
+                b.userData.vel.set(
+                    (b.position.x) * 0.45 + (Math.random() - 0.5) * 5,
+                    Math.random() * 4 + 1,
+                    (b.position.z + 3) * 0.45 + (Math.random() - 0.5) * 5
+                );
+            });
+
+            // Через 1.2 секунды приезжает полиция с мигалками и сиренами!
+            setTimeout(() => {
+                if (state === GAME_STATES.GAME_OVER || state === GAME_STATES.ARREST_CUTSCENE) return;
+                state = GAME_STATES.STAGE2_ESCAPE_RUN;
+                sfx.startSiren();
+
+                const alertEl = document.getElementById('alert-banner');
+                alertEl.textContent = 'БЕГИ! НЕ ДАЙ СЕБЯ ПОЙМАТЬ!';
+                alertEl.classList.remove('hidden');
+
+                // Подъезжают 2 полицейские машины с разных сторон
+                const copCar1 = createPixelCar(true);
+                copCar1.position.set(-13, 0, 13);
+                copCar1.rotation.y = 0.8;
+                worldGroup.add(copCar1);
+                policeCars.push(copCar1);
+
+                const copCar2 = createPixelCar(true);
+                copCar2.position.set(13, 0, 12);
+                copCar2.rotation.y = -0.8;
+                worldGroup.add(copCar2);
+                policeCars.push(copCar2);
+
+                // Выбегают полицейские
+                createPixelCop(-10, 12);
+                createPixelCop(-8, 14);
+                createPixelCop(10, 11);
+                createPixelCop(8, 13);
+
+                updateHUD();
+            }, 1200);
+        }
+
+        // =========================================================================
+        // 8.5. СЦЕНА АРЕСТА ПРИ КАСАНИИ КОПА НА СТРОЙКЕ
+        // =========================================================================
+        function triggerArrestCutscene() {
+            if (state !== GAME_STATES.STAGE2_ESCAPE_RUN) return;
+            state = GAME_STATES.ARREST_CUTSCENE;
+            arrestTimer = 0;
+            arrestTargetCar = policeCars[0] || null;
+
+            document.getElementById('prompt-box').classList.add('hidden');
+            const alertEl = document.getElementById('alert-banner');
+            alertEl.textContent = 'ТЕБЯ ПОЙМАЛА ПОЛИЦИЯ!';
+            alertEl.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 9. ЭТАП 2: ПОГОНЯ НА МАШИНЕ ОТ ПЕРВОГО ЛИЦА
+        // =========================================================================
+        function setupStage2Driving() {
+            clearWorld();
+            state = GAME_STATES.STAGE2_DRIVING;
+            driveDistance = 0;
+            carSteerX = 0;
+            score += 300;
+
+            document.getElementById('alert-banner').classList.add('hidden');
+            document.getElementById('prompt-box').classList.add('hidden');
+
+            // Включаем вид из салона авто
+            hammerMesh.visible = false;
+            markerMesh.visible = false;
+            carCockpitMesh.visible = true;
+
+            player.pos.set(0, 1.35, 0);
+            player.yaw = 0;
+            player.pitch = -0.04;
+
+            scene.background = new THREE.Color(0x1b263b);
+            scene.fog = new THREE.Fog(0x1b263b, 25, 95);
+
+            sfx.startEngine();
+            sfx.startSiren();
+
+            // Создаём бесконечную прямую трассу из сегментов
+            const roadTex = textures.asphalt.clone();
+            roadTex.repeat.set(1, 4);
+            roadTex.needsUpdate = true;
+            const roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
+            const grassMat = new THREE.MeshLambertMaterial({ color: 0x2d4c2b });
+            const barrierMat = new THREE.MeshLambertMaterial({ map: textures.concrete });
+            const poleMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+            const lampMat = new THREE.MeshBasicMaterial({ color: 0xffee88 });
+            const buildMat = new THREE.MeshLambertMaterial({ map: textures.brick0 });
+
+            for (let i = 0; i < 12; i++) {
+                const seg = new THREE.Group();
+                seg.position.z = -i * 12;
+
+                const road = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), roadMat);
+                road.rotation.x = -Math.PI / 2;
+                seg.add(road);
+
+                const groundL = new THREE.Mesh(new THREE.PlaneGeometry(40, 12), grassMat);
+                groundL.rotation.x = -Math.PI / 2;
+                groundL.position.x = -26;
+                seg.add(groundL);
+
+                const groundR = new THREE.Mesh(new THREE.PlaneGeometry(40, 12), grassMat);
+                groundR.rotation.x = -Math.PI / 2;
+                groundR.position.x = 26;
+                seg.add(groundR);
+
+                // Отбойники
+                const barL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 12), barrierMat);
+                barL.position.set(-6.3, 0.45, 0);
+                const barR = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 12), barrierMat);
+                barR.position.set(6.3, 0.45, 0);
+                seg.add(barL, barR);
+
+                // Фонарные столбы и здания вдоль трассы
+                if (i % 2 === 0) {
+                    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.5, 0.25), poleMat);
+                    pole.position.set(-6.8, 2.75, 0);
+                    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 0.4), lampMat);
+                    lamp.position.set(-6.2, 5.4, 0);
+                    seg.add(pole, lamp);
+
+                    const bHeight = 8 + (i % 3) * 4;
+                    const building = new THREE.Mesh(new THREE.BoxGeometry(8, bHeight, 9), buildMat);
+                    building.position.set(13, bHeight / 2, 0);
+                    seg.add(building);
+                } else {
+                    const bHeight = 7 + (i % 4) * 3;
+                    const building = new THREE.Mesh(new THREE.BoxGeometry(8, bHeight, 9), buildMat);
+                    building.position.set(-13, bHeight / 2, 0);
+                    seg.add(building);
+                }
+
+                worldGroup.add(seg);
+                roadSegments.push(seg);
+            }
+
+            // Полицейские машины, преследующие сзади и по бокам
+            const chaser1 = createPixelCar(true);
+            chaser1.position.set(-2.4, 0, 5.5);
+            chaser1.rotation.y = Math.PI;
+            worldGroup.add(chaser1);
+            chasePoliceCars.push(chaser1);
+
+            const chaser2 = createPixelCar(true);
+            chaser2.position.set(2.4, 0, 7.5);
+            chaser2.rotation.y = Math.PI;
+            worldGroup.add(chaser2);
+            chasePoliceCars.push(chaser2);
+
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 10. ЭТАП 3: ЗАБРОШЕННЫЙ СКЛАД И ПЕЙНТБОЛЬНАЯ ПЕРЕСТРЕЛКА
+        // =========================================================================
+        function setupStage3Warehouse() {
+            clearWorld();
+            state = GAME_STATES.STAGE3_WAREHOUSE;
+            sfx.stopEngine();
+            sfx.startSiren();
+            score += 400;
+
+            carCockpitMesh.visible = false;
+            hammerMesh.visible = false;
+            markerMesh.visible = false;
+            hasMarker = false;
+            copsDefeated = 0;
+
+            scene.background = new THREE.Color(0x232931);
+            scene.fog = new THREE.Fog(0x232931, 15, 70);
+
+            // Игрок выбежал из машины перед входом в заброшенный склад
+            player.pos.set(0, 1.7, 16);
+            player.vel.set(0, 0, 0);
+            player.yaw = 0;
+            player.pitch = 0;
+
+            // Асфальт снаружи и бетонный пол внутри склада
+            const outerGround = new THREE.Mesh(
+                new THREE.PlaneGeometry(50, 30),
+                new THREE.MeshLambertMaterial({ map: textures.asphalt })
+            );
+            outerGround.rotation.x = -Math.PI / 2;
+            outerGround.position.set(0, 0, 15);
+            worldGroup.add(outerGround);
+
+            const floorTex = textures.concrete.clone();
+            floorTex.repeat.set(12, 12);
+            floorTex.needsUpdate = true;
+            const warehouseFloor = new THREE.Mesh(
+                new THREE.PlaneGeometry(28, 28),
+                new THREE.MeshLambertMaterial({ map: floorTex })
+            );
+            warehouseFloor.rotation.x = -Math.PI / 2;
+            warehouseFloor.position.set(0, 0.02, -6);
+            worldGroup.add(warehouseFloor);
+
+            // Машина игрока у входа
+            const parkedCar = createPixelCar(false);
+            parkedCar.position.set(-4.5, 0, 18);
+            parkedCar.rotation.y = 0.4;
+            worldGroup.add(parkedCar);
+
+            // Стены заброшенного склада (вход на z = 8, ширина проёма 5м)
+            const wallMat = new THREE.MeshLambertMaterial({ map: textures.warehouse });
+            const addWarehouseWall = (x, y, z, w, h, d, col = true) => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+                m.position.set(x, y, z);
+                worldGroup.add(m);
+                if (col) addWallCollider(x, z, w, d);
+            };
+
+            // Задняя, левая, правая стены и крыша
+            addWarehouseWall(0, 3.5, -20, 28, 7, 0.8);
+            addWarehouseWall(-14, 3.5, -6, 0.8, 7, 28);
+            addWarehouseWall(14, 3.5, -6, 0.8, 7, 28);
+            // Передняя стена с широким входом
+            addWarehouseWall(-8.5, 3.5, 8, 11, 7, 0.8);
+            addWarehouseWall(8.5, 3.5, 8, 11, 7, 0.8);
+            addWarehouseWall(0, 5.8, 8, 6, 2.4, 0.8, false);
+            // Крыша
+            addWarehouseWall(0, 7.1, -6, 28.5, 0.4, 28.5, false);
+
+            // Укрытия внутри склада (деревянные ящики и колонны)
+            const crateMat = new THREE.MeshLambertMaterial({ map: textures.wood });
+            const brickMat = new THREE.MeshLambertMaterial({ map: textures.brick0 });
+
+            const addCrate = (x, z, size = 1.6) => {
+                const c = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), crateMat);
+                c.position.set(x, size / 2, z);
+                worldGroup.add(c);
+                addWallCollider(x, z, size, size);
+            };
+
+            addCrate(-5, 0, 1.8);
+            addCrate(5, 0, 1.8);
+            addCrate(-7, -9, 2.0);
+            addCrate(7, -9, 2.0);
+            addCrate(0, -13, 2.2);
+
+            // Колонны
+            addWarehouseWall(-6, 3.5, -5, 1.0, 7, 1.0);
+            addWarehouseWall(6, 3.5, -5, 1.0, 7, 1.0);
+
+            // Стол в центре склада с ярким пейнтбольным маркером!
+            const table = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 1.4), crateMat);
+            table.position.set(0, 0.5, -4);
+            worldGroup.add(table);
+            addWallCollider(0, -4, 2.4, 1.4);
+
+            // Светящийся пикап маркера на столе
+            markerPickup = new THREE.Group();
+            const gunBody = new THREE.Mesh(
+                new THREE.BoxGeometry(0.18, 0.22, 0.75),
+                new THREE.MeshBasicMaterial({ color: 0xff6600 })
+            );
+            const gunHopper = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.22, 0.28),
+                new THREE.MeshBasicMaterial({ color: 0x00eeff })
+            );
+            gunHopper.position.set(0, 0.2, -0.1);
+            markerPickup.add(gunBody, gunHopper);
+            markerPickup.position.set(0, 1.35, -4);
+            worldGroup.add(markerPickup);
+
+            // Снаружи подъезжает полицейская машина
+            const copCar = createPixelCar(true);
+            copCar.position.set(4.5, 0, 19);
+            copCar.rotation.y = -0.3;
+            worldGroup.add(copCar);
+            policeCars.push(copCar);
+
+            const alertEl = document.getElementById('alert-banner');
+            alertEl.textContent = 'ЗАБЕГАЙ В СКЛАД!';
+            alertEl.classList.remove('hidden');
+            setTimeout(() => alertEl.classList.add('hidden'), 2500);
+
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 11. СТРЕЛЬБА КРАСКАМИ И БРЫЗГИ (PAINTBALL SYSTEM)
+        // =========================================================================
+        const PAINT_COLORS = [0xff1e56, 0x00e5ff, 0xffd300, 0x39ff14, 0xbc13fe, 0xff6b00];
+
+        function shootPaintball(origin, direction, isPlayer) {
+            sfx.playPaintballShot(isPlayer);
+            const color = PAINT_COLORS[Math.floor(Math.random() * PAINT_COLORS.length)];
+            const ball = new THREE.Mesh(
+                new THREE.BoxGeometry(0.16, 0.16, 0.16),
+                new THREE.MeshBasicMaterial({ color })
+            );
+            ball.position.copy(origin);
+            ball.userData = {
+                vel: direction.clone().normalize().multiplyScalar(isPlayer ? 36 : 20),
+                isPlayer,
+                color,
+                life: 2.5
+            };
+            worldGroup.add(ball);
+            paintballs.push(ball);
+        }
+
+        function createPaintDecal(pos, color) {
+            // Пиксельное пятно краски в 3D пространстве
+            const splat = new THREE.Mesh(
+                new THREE.BoxGeometry(0.45, 0.45, 0.45),
+                new THREE.MeshBasicMaterial({ color })
+            );
+            splat.position.copy(pos);
+            splat.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+            worldGroup.add(splat);
+        }
+
+        function addScreenPaintSplat(hexColor) {
+            const overlay = document.getElementById('splatter-overlay');
+            const splat = document.createElement('div');
+            splat.className = 'screen-splat';
+            const size = 90 + Math.random() * 140;
+            splat.style.width = size + 'px';
+            splat.style.height = size + 'px';
+            splat.style.left = (Math.random() * 85) + '%';
+            splat.style.top = (Math.random() * 85) + '%';
+            splat.style.backgroundColor = '#' + hexColor.toString(16).padStart(6, '0');
+            overlay.appendChild(splat);
+            setTimeout(() => splat.remove(), 2500);
+        }
+
+        // =========================================================================
+        // 12. УПРАВЛЕНИЕ (КЛАВИАТУРА + МЫШЬ + МОБИЛЬНЫЙ ДЖОЙСТИК И ТАЧ-ЗОНЫ)
+        // =========================================================================
+        const keys = {};
+        const joyInput = { x: 0, y: 0 };
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Space') handleJump();
+            if (e.code === 'KeyE' || e.code === 'Enter') handlePrimaryAction();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // PointerLock и мышь для ПК
+        canvas.addEventListener('click', () => {
+            if (state === GAME_STATES.MENU || state === GAME_STATES.GAME_OVER) return;
+            if (!isTouchDevice && document.pointerLockElement !== canvas && state !== GAME_STATES.STAGE2_DRIVING) {
+                canvas.requestPointerLock();
+            }
+            handlePrimaryAction();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === canvas && state !== GAME_STATES.STAGE2_DRIVING) {
+                player.yaw -= e.movementX * 0.0024;
+                player.pitch -= e.movementY * 0.0024;
+                player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+            }
+        });
+
+        // Сенсорное управление (виртуальный джойстик)
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null;
+
+        joyZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            joyTouchId = touch.identifier;
+            updateJoystick(touch);
+        }, { passive: false });
+
+        joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (let t of e.changedTouches) {
+                if (t.identifier === joyTouchId) updateJoystick(t);
+            }
+        }, { passive: false });
+
+        const resetJoystick = (e) => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === joyTouchId) {
+                    joyTouchId = null;
+                    joyInput.x = 0;
+                    joyInput.y = 0;
+                    joyKnob.style.transform = 'translate(0px, 0px)';
+                }
+            }
+        };
+        joyZone.addEventListener('touchend', resetJoystick);
+        joyZone.addEventListener('touchcancel', resetJoystick);
+
+        function updateJoystick(touch) {
+            const rect = joyZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width / 2 - 20;
+            let dx = touch.clientX - cx;
+            let dy = touch.clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyInput.x = dx / maxR;
+            joyInput.y = dy / maxR;
+        }
+
+        // Сенсорный обзор (правая половина экрана)
+        const lookZone = document.getElementById('look-zone');
+        let lookTouchId = null;
+        let lastLookX = 0;
+        let lastLookY = 0;
+
+        lookZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            lookTouchId = touch.identifier;
+            lastLookX = touch.clientX;
+            lastLookY = touch.clientY;
+        }, { passive: false });
+
+        lookZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (let t of e.changedTouches) {
+                if (t.identifier === lookTouchId && state !== GAME_STATES.STAGE2_DRIVING) {
+                    const dx = t.clientX - lastLookX;
+                    const dy = t.clientY - lastLookY;
+                    lastLookX = t.clientX;
+                    lastLookY = t.clientY;
+                    player.yaw -= dx * 0.0055;
+                    player.pitch -= dy * 0.0055;
+                    player.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, player.pitch));
+                }
+            }
+        }, { passive: false });
+
+        const endLook = (e) => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === lookTouchId) lookTouchId = null;
+            }
+        };
+        lookZone.addEventListener('touchend', endLook);
+        lookZone.addEventListener('touchcancel', endLook);
+
+        document.getElementById('btn-action').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handlePrimaryAction();
+        }, { passive: false });
+
+        document.getElementById('btn-jump').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleJump();
+        }, { passive: false });
+
+        function handleJump() {
+            if (player.onGround && state !== GAME_STATES.STAGE2_DRIVING) {
+                player.vel.y = 6.8;
+                player.onGround = false;
+            }
+        }
+
+        // =========================================================================
+        // 13. ЛОГИКА ДЕЙСТВИЙ ИГРОКА (УДАР МОЛОТКОМ / ПОСАДКА В АВТО / ВЫСТРЕЛ)
+        // =========================================================================
+        function handlePrimaryAction() {
+            if (state === GAME_STATES.STAGE1_SITE) {
+                swingAnim = 1.0;
+                if (mainPillar) {
+                    const dist = player.pos.distanceTo(new THREE.Vector3(0, player.pos.y, 1));
+                    if (dist < 3.4) {
+                        pillarHits++;
+                        sfx.playHammerHit(0.9 + pillarHits * 0.12);
+                        screenShake = 0.35;
+                        score += 50;
+                        spawnParticles(new THREE.Vector3(0, 1.6, 1.5), 0x80848a, 14, 4);
+
+                        // Меняем текстуру столба на более потрескавшуюся
+                        if (pillarHits === 1) mainPillar.material.map = textures.brick1;
+                        if (pillarHits === 2) mainPillar.material.map = textures.brick2;
+                        if (pillarHits === 3) mainPillar.material.map = textures.brick3;
+                        mainPillar.material.needsUpdate = true;
+
+                        updateHUD();
+                        if (pillarHits >= MAX_PILLAR_HITS) {
+                            triggerBuildingCollapse();
+                        }
+                    } else {
+                        sfx.playHammerHit(1.3);
+                    }
+                }
+            } else if (state === GAME_STATES.STAGE2_ESCAPE_RUN) {
+                if (getawayCar && player.pos.distanceTo(getawayCar.position) < 4.8) {
+                    setupStage2Driving();
+                }
+            } else if (state === GAME_STATES.STAGE3_WAREHOUSE) {
+                if (!hasMarker && markerPickup && player.pos.distanceTo(markerPickup.position) < 3.6) {
+                    pickupPaintballMarker();
+                } else if (hasMarker) {
+                    recoilAnim = 1.0;
+                    const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+                    const muzzlePos = camera.position.clone().addScaledVector(forward, 0.7);
+                    muzzlePos.y -= 0.12;
+                    shootPaintball(muzzlePos, forward, true);
+                }
+            }
+        }
+
+        function pickupPaintballMarker() {
+            hasMarker = true;
+            sfx.playPickup();
+            if (markerPickup) {
+                worldGroup.remove(markerPickup);
+                markerPickup = null;
+            }
+            markerMesh.visible = true;
+            document.getElementById('prompt-box').classList.add('hidden');
+            score += 150;
+
+            // Спавним первую волну полицейских у входа в склад
+            createPixelCop(-1.5, 6.5);
+            createPixelCop(1.5, 6.5);
+            createPixelCop(0, 5.0);
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 14. ОБНОВЛЕНИЕ HUD И ЭКРАНОВ
+        // =========================================================================
+        function updateHUD() {
+            const missionEl = document.getElementById('mission-text');
+            const subEl = document.getElementById('sub-objective');
+            const scoreEl = document.getElementById('score-text');
+            const hpBar = document.getElementById('health-bar');
+
+            scoreEl.textContent = `ОЧКИ: ${score}`;
+            hpBar.style.width = `${Math.max(0, health)}%`;
+            hpBar.style.background = health > 40 ? '#22ee55' : '#ff3333';
+
+            if (state === GAME_STATES.STAGE1_SITE) {
+                missionEl.textContent = 'ЭТАП 1: СЛОМАЙ НЕСУЩИЙ СТОЛБ';
+                subEl.textContent = `УДАРОВ МОЛОТКОМ: ${pillarHits} / ${MAX_PILLAR_HITS}`;
+            } else if (state === GAME_STATES.STAGE1_COLLAPSE || state === GAME_STATES.STAGE2_ESCAPE_RUN) {
+                missionEl.textContent = 'ЭТАП 2: ПОБЕГ СО СТРОЙКИ!';
+                subEl.textContent = 'БЕГИ К КРАСНОЙ МАШИНЕ НА ВЫЕЗДЕ!';
+            } else if (state === GAME_STATES.STAGE2_DRIVING) {
+                const pct = Math.min(100, Math.floor((driveDistance / TARGET_DRIVE_DISTANCE) * 100));
+                missionEl.textContent = 'ПОГОНЯ ПО ТРАССЕ: УХОДИ ОТ КОПОВ!';
+                subEl.textContent = `ДО УБЕЖИЩА: ${pct}%`;
+            } else if (state === GAME_STATES.STAGE3_WAREHOUSE) {
+                if (!hasMarker) {
+                    missionEl.textContent = 'ЭТАП 3: НАЙДИ ОРУЖИЕ НА СКЛАДЕ';
+                    subEl.textContent = 'ВОЗЬМИ ПЕЙНТБОЛЬНЫЙ МАРКЕР СО СТОЛА';
+                } else {
+                    missionEl.textContent = 'ПЕЙНТБОЛЬНАЯ ПЕРЕСТРЕЛКА!';
+                    subEl.textContent = `ЗАКРАШЕНО ПОЛИЦЕЙСКИХ: ${copsDefeated} / ${TARGET_COPS}`;
+                }
+            }
+        }
+
+        function endGame(victory) {
+            state = GAME_STATES.GAME_OVER;
+            sfx.stopSiren();
+            sfx.stopEngine();
+
+            if (document.pointerLockElement === canvas) {
+                document.exitPointerLock();
+            }
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('mobile-controls').classList.add('hidden');
+            document.getElementById('alert-banner').classList.add('hidden');
+            document.getElementById('prompt-box').classList.add('hidden');
+
+            const endScreen = document.getElementById('end-screen');
+            const titleEl = document.getElementById('end-title');
+            const descEl = document.getElementById('end-desc');
+            const finalScoreEl = document.getElementById('final-score');
+
+            if (victory) {
+                titleEl.textContent = 'ПОБЕДА!';
+                titleEl.style.color = '#22ee55';
+                descEl.textContent = 'Здание разрушено, погоня позади, а все полицейские раскрашены яркой краской!';
+            } else {
+                titleEl.textContent = 'ТЕБЯ ЗАКРАСИЛИ!';
+                titleEl.style.color = '#ff3333';
+                descEl.textContent = 'Полиция оказалась метче в пейнтбольной перестрелке. Попробуй ещё раз!';
+            }
+
+            finalScoreEl.textContent = `ИТОГОВЫЙ СЧЁТ: ${score}`;
+            endScreen.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 15. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (PHYSICS, AI, ANIMATIONS)
+        // =========================================================================
+        let lastTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (state === GAME_STATES.MENU || state === GAME_STATES.GAME_OVER) {
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // 1. Обновление движения игрока (пешком или за рулём)
+            if (state === GAME_STATES.STAGE2_DRIVING) {
+                updateDrivingStage(dt, now);
+            } else {
+                updatePlayerWalk(dt);
+            }
+
+            // 2. Анимации оружия/инструмента в руке
+            if (swingAnim > 0) {
+                swingAnim = Math.max(0, swingAnim - dt * 4.5);
+                const swingAngle = Math.sin(swingAnim * Math.PI) * 1.35;
+                hammerMesh.rotation.x = 0.2 - swingAngle;
+                hammerMesh.position.z = -0.52 - Math.sin(swingAnim * Math.PI) * 0.15;
+            }
+
+            if (recoilAnim > 0) {
+                recoilAnim = Math.max(0, recoilAnim - dt * 7);
+                markerMesh.position.z = -0.48 + Math.sin(recoilAnim * Math.PI) * 0.08;
+                markerMesh.rotation.x = Math.sin(recoilAnim * Math.PI) * 0.15;
+            }
+
+            // 3. Физика обрушения блоков
+            if (state === GAME_STATES.STAGE1_COLLAPSE || state === GAME_STATES.STAGE2_ESCAPE_RUN) {
+                collapsibleBlocks.forEach(b => {
+                    if (b.position.y > 0.45) {
+                        b.userData.vel.y -= 16 * dt;
+                        b.position.addScaledVector(b.userData.vel, dt);
+                        b.rotation.x += b.userData.rotVel.x * dt;
+                        b.rotation.z += b.userData.rotVel.z * dt;
+                        if (b.position.y <= 0.45) {
+                            b.position.y = 0.45;
+                            b.userData.vel.set(0, 0, 0);
+                        }
+                    }
+                });
+            }
+
+            // 4. Вращение маркера на столе
+            if (markerPickup) {
+                markerPickup.rotation.y += dt * 2.5;
+                markerPickup.position.y = 1.35 + Math.sin(now * 0.005) * 0.08;
+            }
+
+            // 5. Подсказки взаимодействия
+            updateContextPrompts();
+
+            // 6. Мигалки полицейских машин
+            const flashRed = Math.floor(now / 160) % 2 === 0;
+            [...policeCars, ...chasePoliceCars].forEach(car => {
+                if (car.userData.redLight && car.userData.blueLight) {
+                    car.userData.redLight.material.color.setHex(flashRed ? 0xff1111 : 0x440000);
+                    car.userData.blueLight.material.color.setHex(!flashRed ? 0x1177ff : 0x001144);
+                }
+            });
+
+            // 7. ИИ полицейских (бег и стрельба красками)
+            updatePoliceAI(dt);
+
+            // 8. Полёт шариков краски и частиц
+            updatePaintballsAndParticles(dt);
+
+            // 9. Тряска камеры
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt * 1.8);
+                camera.position.x += (Math.random() - 0.5) * screenShake * 0.35;
+                camera.position.y += (Math.random() - 0.5) * screenShake * 0.35;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updatePlayerWalk(dt) {
+            let moveForward = 0;
+            let moveRight = 0;
+
+            if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+            moveForward -= joyInput.y;
+            moveRight += joyInput.x;
+
+            const forwardVec = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const rightVec = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+            const wishDir = new THREE.Vector3()
+                .addScaledVector(forwardVec, moveForward)
+                .addScaledVector(rightVec, moveRight);
+
+            if (wishDir.lengthSq() > 1) wishDir.normalize();
+
+            const speed = state === GAME_STATES.STAGE2_ESCAPE_RUN ? 8.8 : player.speed;
+            const nextX = player.pos.x + wishDir.x * speed * dt;
+            const nextZ = player.pos.z + wishDir.z * speed * dt;
+
+            // Проверка коллизий со стенами
+            if (!checkCollision(nextX, player.pos.z)) player.pos.x = nextX;
+            if (!checkCollision(player.pos.x, nextZ)) player.pos.z = nextZ;
+
+            // Гравитация и прыжок
+            player.vel.y -= 18 * dt;
+            player.pos.y += player.vel.y * dt;
+            if (player.pos.y <= 1.7) {
+                player.pos.y = 1.7;
+                player.vel.y = 0;
+                player.onGround = true;
+            }
+
+            // Покачивание камеры и инструмента при ходьбе
+            const isMoving = wishDir.lengthSq() > 0.05 && player.onGround;
+            const bob = isMoving ? Math.sin(performance.now() * 0.012) * 0.06 : 0;
+
+            camera.position.set(player.pos.x, player.pos.y + bob, player.pos.z);
+            camera.rotation.set(player.pitch, player.yaw, 0);
+            handGroup.position.y = bob * 0.4;
+
+            // Автоматическая посадка в машину при подходе вплотную
+            if (state === GAME_STATES.STAGE2_ESCAPE_RUN && getawayCar) {
+                if (player.pos.distanceTo(getawayCar.position) < 3.4) {
+                    setupStage2Driving();
+                }
+            }
+
+            // Автоматический подбор маркера при подходе к столу
+            if (state === GAME_STATES.STAGE3_WAREHOUSE && !hasMarker && markerPickup) {
+                if (player.pos.distanceTo(markerPickup.position) < 2.5) {
+                    pickupPaintballMarker();
+                }
+            }
+        }
+
+        function checkCollision(x, z) {
+            const r = player.radius;
+            for (let c of colliders) {
+                if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateDrivingStage(dt, now) {
+            const driveSpeed = 38;
+            driveDistance += driveSpeed * dt;
+            sfx.updateEngine(0.85);
+
+            // Руление (WASD или левый джойстик)
+            let steer = 0;
+            if (keys['KeyA'] || keys['ArrowLeft']) steer -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) steer += 1;
+            steer += joyInput.x;
+
+            carSteerX += steer * 7.5 * dt;
+            carSteerX = Math.max(-4.2, Math.min(4.2, carSteerX));
+
+            player.pos.x = carSteerX;
+            camera.position.set(player.pos.x, 1.35 + Math.sin(now * 0.03) * 0.015, 0);
+            camera.rotation.set(-0.04, -steer * 0.05, -steer * 0.03);
+
+            if (carCockpitMesh.userData.wheel) {
+                carCockpitMesh.userData.wheel.rotation.z = -steer * 0.55;
+            }
+
+            // Прокрутка сегментов трассы
+            roadSegments.forEach(seg => {
+                seg.position.z += driveSpeed * dt;
+                if (seg.position.z > 12) {
+                    seg.position.z -= roadSegments.length * 12;
+                }
+            });
+
+            // Движение преследующих полицейских машин
+            chasePoliceCars.forEach((car, idx) => {
+                const targetX = carSteerX + (idx === 0 ? -2.2 : 2.2) + Math.sin(now * 0.002 + idx) * 1.1;
+                car.position.x += (targetX - car.position.x) * 2.5 * dt;
+                car.position.z = 5.5 + idx * 1.8 + Math.sin(now * 0.003 + idx) * 1.2;
+            });
+
+            updateHUD();
+
+            if (driveDistance >= TARGET_DRIVE_DISTANCE) {
+                setupStage3Building();
+            }
+        }
+
+        // =========================================================================
+        // 10. ЭТАП 3: ОГРОМНОЕ ЗДАНИЕ, 1-Я ВОЛНА, ДВЕРЬ И ЛИФТ С ТОЛПОЙ КОПОВ
+        // =========================================================================
+        function setupStage3Building() {
+            clearWorld();
+            state = GAME_STATES.STAGE3_BUILDING;
+            sfx.stopEngine();
+            sfx.startSiren();
+            score += 400;
+
+            carCockpitMesh.visible = false;
+            hammerMesh.visible = false;
+            markerMesh.visible = false;
+            hasMarker = false;
+            copsDefeated = 0;
+            hallDoorUnlocked = false;
+            hallDoorOpen = false;
+
+            scene.background = new THREE.Color(0x1f2833);
+            scene.fog = new THREE.Fog(0x1f2833, 22, 95);
+
+            // Игрок выбежал из машины перед огромным зданием (z = 26)
+            player.pos.set(0, 1.7, 26);
+            player.vel.set(0, 0, 0);
+            player.yaw = 0;
+            player.pitch = 0;
+
+            // Площадь перед зданием
+            const outerGround = new THREE.Mesh(
+                new THREE.PlaneGeometry(80, 40),
+                new THREE.MeshLambertMaterial({ map: textures.asphalt })
+            );
+            outerGround.rotation.x = -Math.PI / 2;
+            outerGround.position.set(0, 0, 26);
+            worldGroup.add(outerGround);
+
+            // Огромный мраморно-бетонный пол главного холла (ширина 44, длина 44)
+            const floorTex = textures.concrete.clone();
+            floorTex.repeat.set(20, 20);
+            floorTex.needsUpdate = true;
+            const hallFloor = new THREE.Mesh(
+                new THREE.PlaneGeometry(44, 44),
+                new THREE.MeshLambertMaterial({ map: floorTex })
+            );
+            hallFloor.rotation.x = -Math.PI / 2;
+            hallFloor.position.set(0, 0.02, -4);
+            worldGroup.add(hallFloor);
+
+            // Пол коридора к лифту (z от -26 до -44)
+            const corridorFloor = new THREE.Mesh(
+                new THREE.PlaneGeometry(10, 20),
+                new THREE.MeshLambertMaterial({ map: floorTex })
+            );
+            corridorFloor.rotation.x = -Math.PI / 2;
+            corridorFloor.position.set(0, 0.02, -35);
+            worldGroup.add(corridorFloor);
+
+            // Машина игрока у входа
+            const parkedCar = createPixelCar(false);
+            parkedCar.position.set(-5.5, 0, 28);
+            parkedCar.rotation.y = 0.4;
+            worldGroup.add(parkedCar);
+
+            const wallMat = new THREE.MeshLambertMaterial({ map: textures.warehouse });
+            const brickMat = new THREE.MeshLambertMaterial({ map: textures.brick0 });
+            const addBWall = (x, y, z, w, h, d, mat = wallMat, col = true) => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+                m.position.set(x, y, z);
+                worldGroup.add(m);
+                if (col) addWallCollider(x, z, w, d);
+                return m;
+            };
+
+            // Внешний фасад огромного небоскрёба (высота 24м!)
+            addBWall(-14, 12, 18, 16, 24, 1.2, brickMat);
+            addBWall(14, 12, 18, 16, 24, 1.2, brickMat);
+            addBWall(0, 15.5, 18, 12, 17, 1.2, brickMat, false);
+
+            // Боковые стены холла (x = -22 и x = 22) с проёмами для спавна копов
+            addBWall(-22, 5, 6, 1.2, 10, 24, wallMat);
+            addBWall(-22, 5, -18, 1.2, 10, 16, wallMat);
+            addBWall(22, 5, 6, 1.2, 10, 24, wallMat);
+            addBWall(22, 5, -18, 1.2, 10, 16, wallMat);
+
+            // Задняя стена холла (z = -26) с проходом к лифту в центре
+            addBWall(-13.5, 5, -26, 17, 10, 1.2, wallMat);
+            addBWall(13.5, 5, -26, 17, 10, 1.2, wallMat);
+            addBWall(0, 7.5, -26, 10, 5, 1.2, wallMat, false);
+
+            // Потолок холла
+            addBWall(0, 10.2, -4, 45, 0.5, 45, wallMat, false);
+
+            // Тяжёлая дверь в коридор лифта (z = -26)
+            hallDoorMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(5.2, 4.8, 0.45),
+                new THREE.MeshLambertMaterial({ color: 0xb8332a })
+            );
+            hallDoorMesh.position.set(0, 2.4, -26);
+            worldGroup.add(hallDoorMesh);
+            hallDoorCollider = { minX: -2.8, maxX: 2.8, minZ: -26.5, maxZ: -25.5 };
+            colliders.push(hallDoorCollider);
+
+            // Коридор и шахта лифта (z от -26 до -43)
+            addBWall(-4.5, 3.5, -34.5, 1.0, 7, 17, wallMat);
+            addBWall(4.5, 3.5, -34.5, 1.0, 7, 17, wallMat);
+            addBWall(0, 7.2, -34.5, 10, 0.4, 17, wallMat, false);
+
+            // Кабина лифта в конце коридора (z = -41)
+            const elevMat = new THREE.MeshLambertMaterial({ color: 0x3b424c });
+            addBWall(0, 2.5, -43.2, 5.2, 5, 0.5, elevMat);
+            addBWall(-2.5, 2.5, -41, 0.4, 5, 4.4, elevMat);
+            addBWall(2.5, 2.5, -41, 0.4, 5, 4.4, elevMat);
+
+            // Створки лифта (изначально открыты, закроются при входе игрока)
+            const doorMetal = new THREE.MeshLambertMaterial({ color: 0x8d99ae });
+            elevatorLeftDoor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.6, 0.25), doorMetal);
+            elevatorLeftDoor.position.set(-3.3, 2.3, -38.8);
+            elevatorRightDoor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.6, 0.25), doorMetal);
+            elevatorRightDoor.position.set(3.3, 2.3, -38.8);
+            worldGroup.add(elevatorLeftDoor, elevatorRightDoor);
+
+            // Колонны и укрытия в огромном холле
+            const crateMat = new THREE.MeshLambertMaterial({ map: textures.wood });
+            const addCrate = (x, z, size = 1.8) => {
+                const c = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), crateMat);
+                c.position.set(x, size / 2, z);
+                worldGroup.add(c);
+                addWallCollider(x, z, size, size);
+            };
+
+            addCrate(-7, 6, 2.0);
+            addCrate(7, 6, 2.0);
+            addCrate(-10, -8, 2.2);
+            addCrate(10, -8, 2.2);
+            addCrate(-6, -16, 2.0);
+            addCrate(6, -16, 2.0);
+
+            addBWall(-9, 5, 0, 1.4, 10, 1.4, brickMat);
+            addBWall(9, 5, 0, 1.4, 10, 1.4, brickMat);
+            addBWall(-9, 5, -13, 1.4, 10, 1.4, brickMat);
+            addBWall(9, 5, -13, 1.4, 10, 1.4, brickMat);
+
+            // Стол в центре холла с пейнтбольным маркером
+            const table = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.5), crateMat);
+            table.position.set(0, 0.5, 2);
+            worldGroup.add(table);
+            addWallCollider(0, 2, 2.6, 1.5);
+
+            markerPickup = new THREE.Group();
+            const gunBody = new THREE.Mesh(
+                new THREE.BoxGeometry(0.18, 0.22, 0.75),
+                new THREE.MeshBasicMaterial({ color: 0xff6600 })
+            );
+            const gunHopper = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.22, 0.28),
+                new THREE.MeshBasicMaterial({ color: 0x00eeff })
+            );
+            gunHopper.position.set(0, 0.2, -0.1);
+            markerPickup.add(gunBody, gunHopper);
+            markerPickup.position.set(0, 1.35, 2);
+            worldGroup.add(markerPickup);
+
+            // Снаружи подъезжает полиция
+            const copCar = createPixelCar(true);
+            copCar.position.set(5.5, 0, 29);
+            copCar.rotation.y = -0.3;
+            worldGroup.add(copCar);
+            policeCars.push(copCar);
+
+            const alertEl = document.getElementById('alert-banner');
+            alertEl.textContent = 'ЗАБЕГАЙ В ОГРОМНОЕ ЗДАНИЕ!';
+            alertEl.classList.remove('hidden');
+            setTimeout(() => alertEl.classList.add('hidden'), 2600);
+
+            updateHUD();
+        }
+
+        function openHallDoor() {
+            if (!hallDoorUnlocked || hallDoorOpen) return;
+            hallDoorOpen = true;
+            sfx.playDoorOpen();
+            document.getElementById('prompt-box').classList.add('hidden');
+            document.getElementById('alert-banner').classList.add('hidden');
+
+            // Удаляем коллайдер двери и сдвигаем её в сторону
+            colliders = colliders.filter(c => c !== hallDoorCollider);
+            if (hallDoorMesh) {
+                hallDoorMesh.position.x = -5.2;
+            }
+            updateHUD();
+        }
+
+        function startElevatorCutscene() {
+            state = GAME_STATES.STAGE3_ELEVATOR_CUTSCENE;
+            elevatorCutsceneTimer = 0;
+            sfx.playDoorOpen();
+
+            const alertEl = document.getElementById('alert-banner');
+            alertEl.textContent = 'ПОЛИЦИЯ ПРОРЫВАЕТСЯ! ЛИФТ ЗАКРЫВАЕТСЯ!';
+            alertEl.classList.remove('hidden');
+
+            // Спавним огромную толпу полицейских (28 врагов!), бегущих по коридору к лифту
+            for (let i = 0; i < 28; i++) {
+                const cx = (Math.random() - 0.5) * 6.8;
+                const cz = -21 - Math.random() * 11;
+                createPixelCop(cx, cz);
+            }
+        }
+
+        // =========================================================================
+        // 10.5. ЭТАП 4: КРЫША НЕБОСКРЁБА И БИТВА С ПОЛИЦЕЙСКИМ ВЕРТОЛЁТОМ
+        // =========================================================================
+        function createPoliceHelicopter() {
+            const heli = new THREE.Group();
+            const darkBlue = new THREE.MeshLambertMaterial({ color: 0x162238 });
+            const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf0f4f8 });
+            const glassMat = new THREE.MeshLambertMaterial({ color: 0x111a26 });
+            const metalMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+
+            // Основной фюзеляж
+            const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.1, 5.4), darkBlue);
+            heli.add(fuselage);
+
+            // Белая полоса
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.66, 0.55, 4.2), whiteMat);
+            stripe.position.y = -0.2;
+            heli.add(stripe);
+
+            // Кабина пилота
+            const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 1.8), glassMat);
+            cockpit.position.set(0, 0.1, 2.7);
+            heli.add(cockpit);
+
+            // Хвостовая балка
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 4.8), darkBlue);
+            tail.position.set(0, 0.35, -4.6);
+            heli.add(tail);
+
+            // Боковые ракетницы / базуки
+            const podL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 2.2), metalMat);
+            podL.position.set(-1.7, -0.4, 0.5);
+            const podR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 2.2), metalMat);
+            podR.position.set(1.7, -0.4, 0.5);
+            heli.add(podL, podR);
+
+            // Полозья шасси
+            const skidL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 4.4), metalMat);
+            skidL.position.set(-1.1, -1.45, 0.3);
+            const skidR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 4.4), metalMat);
+            skidR.position.set(1.1, -1.45, 0.3);
+            heli.add(skidL, skidR);
+
+            // Главный несущий винт
+            const mainRotor = new THREE.Group();
+            const blade1 = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 0.45), metalMat);
+            const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 9.5), metalMat);
+            mainRotor.add(blade1, blade2);
+            mainRotor.position.set(0, 1.35, 0);
+            heli.add(mainRotor);
+
+            // Хвостовой винт
+            const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.1, 0.28), metalMat);
+            tailRotor.position.set(0.5, 0.4, -6.7);
+            heli.add(tailRotor);
+
+            // Мигалки на вертолёте
+            const redLight = new THREE.Mesh(
+                new THREE.BoxGeometry(0.5, 0.25, 0.35),
+                new THREE.MeshBasicMaterial({ color: 0xff0000 })
+            );
+            redLight.position.set(-0.6, -1.1, 2.2);
+            const blueLight = new THREE.Mesh(
+                new THREE.BoxGeometry(0.5, 0.25, 0.35),
+                new THREE.MeshBasicMaterial({ color: 0x0066ff })
+            );
+            blueLight.position.set(0.6, -1.1, 2.2);
+            heli.add(redLight, blueLight);
+
+            heli.userData = {
+                mainRotor,
+                tailRotor,
+                redLight,
+                blueLight,
+                fuselage
+            };
+
+            return heli;
+        }
+
+        function setupStage4Rooftop() {
+            clearWorld();
+            state = GAME_STATES.STAGE4_ROOFTOP_BOSS;
+            heliHP = MAX_HELI_HP;
+            heliAngle = 0;
+            heliShootTimer = 2.2;
+            score += 500;
+
+            sfx.stopSiren();
+            sfx.startRotor();
+
+            hasMarker = true;
+            markerMesh.visible = true;
+            hammerMesh.visible = false;
+            carCockpitMesh.visible = false;
+
+            scene.background = new THREE.Color(0x16213e);
+            scene.fog = new THREE.Fog(0x16213e, 35, 130);
+
+            // Игрок выходит из лифта на огромную крышу небоскрёба
+            player.pos.set(0, 1.7, 15);
+            player.vel.set(0, 0, 0);
+            player.yaw = 0;
+            player.pitch = 0.15;
+
+            // Площадка крыши (46 x 46)
+            const roofTex = textures.concrete.clone();
+            roofTex.repeat.set(18, 18);
+            roofTex.needsUpdate = true;
+            const roofFloor = new THREE.Mesh(
+                new THREE.PlaneGeometry(46, 46),
+                new THREE.MeshLambertMaterial({ map: roofTex })
+            );
+            roofFloor.rotation.x = -Math.PI / 2;
+            worldGroup.add(roofFloor);
+
+            // Вертолётная площадка (буква H) в центре крыши
+            const hMat = new THREE.MeshBasicMaterial({ color: 0xf5cb5c });
+            const hLeft = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 8), hMat);
+            hLeft.rotation.x = -Math.PI / 2;
+            hLeft.position.set(-2.5, 0.03, -2);
+            const hRight = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 8), hMat);
+            hRight.rotation.x = -Math.PI / 2;
+            hRight.position.set(2.5, 0.03, -2);
+            const hMid = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), hMat);
+            hMid.rotation.x = -Math.PI / 2;
+            hMid.position.set(0, 0.03, -2);
+            worldGroup.add(hLeft, hRight, hMid);
+
+            // Парапеты по краям крыши, чтобы игрок не упал
+            const parapetMat = new THREE.MeshLambertMaterial({ map: textures.brick0 });
+            const addParapet = (x, z, w, d) => {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, d), parapetMat);
+                p.position.set(x, 0.7, z);
+                worldGroup.add(p);
+                addWallCollider(x, z, w, d);
+            };
+            addParapet(0, -23, 46, 1.0);
+            addParapet(0, 23, 46, 1.0);
+            addParapet(-23, 0, 1.0, 46);
+            addParapet(23, 0, 1.0, 46);
+
+            // Надстройка выхода из лифта позади игрока
+            const shaft = new THREE.Mesh(new THREE.BoxGeometry(6, 4.5, 5), parapetMat);
+            shaft.position.set(0, 2.25, 19.5);
+            worldGroup.add(shaft);
+            addWallCollider(0, 19.5, 6, 5);
+
+            // Вентиляционные блоки (укрытия на крыше)
+            const ventMat = new THREE.MeshLambertMaterial({ map: textures.warehouse });
+            const addVent = (x, z) => {
+                const v = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 2.4), ventMat);
+                v.position.set(x, 1.0, z);
+                worldGroup.add(v);
+                addWallCollider(x, z, 3.2, 2.4);
+            };
+            addVent(-10, 6);
+            addVent(10, 6);
+            addVent(-11, -9);
+            addVent(11, -9);
+
+            // Соседние небоскрёбы внизу для атмосферы высоты
+            const skyMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const dist = 55 + (i % 3) * 14;
+                const tower = new THREE.Mesh(new THREE.BoxGeometry(16, 70, 16), skyMat);
+                tower.position.set(Math.cos(angle) * dist, -25, Math.sin(angle) * dist);
+                worldGroup.add(tower);
+            }
+
+            // Создаём полицейский вертолёт
+            helicopter = createPoliceHelicopter();
+            helicopter.position.set(0, 9.5, -14);
+            worldGroup.add(helicopter);
+
+            document.getElementById('boss-hud').classList.remove('hidden');
+            const alertEl = document.getElementById('alert-banner');
+            alertEl.textContent = 'СБЕЙ ПОЛИЦЕЙСКИЙ ВЕРТОЛЁТ!';
+            alertEl.classList.remove('hidden');
+            setTimeout(() => alertEl.classList.add('hidden'), 2800);
+
+            updateHUD();
+        }
+
+        function fireHeliRocket() {
+            if (!helicopter) return;
+            sfx.playRocketLaunch();
+
+            const rocket = new THREE.Group();
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(0.26, 0.26, 0.95),
+                new THREE.MeshBasicMaterial({ color: 0xff3b00 })
+            );
+            const tip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.28, 0.28, 0.25),
+                new THREE.MeshBasicMaterial({ color: 0xffff00 })
+            );
+            tip.position.z = 0.5;
+            rocket.add(body, tip);
+
+            const startPos = helicopter.position.clone().add(new THREE.Vector3(0, -0.8, 0));
+            rocket.position.copy(startPos);
+
+            // Целимся с небольшим упреждением в позицию игрока
+            const targetPos = player.pos.clone();
+            targetPos.y = 0.4;
+            targetPos.x += (Math.random() - 0.5) * 2.5;
+            targetPos.z += (Math.random() - 0.5) * 2.5;
+
+            const dir = targetPos.sub(startPos).normalize();
+            rocket.lookAt(startPos.clone().add(dir));
+
+            rocket.userData = {
+                vel: dir.multiplyScalar(22),
+                life: 4.0
+            };
+
+            worldGroup.add(rocket);
+            rockets.push(rocket);
+        }
+
+        // =========================================================================
+        // 11. СТРЕЛЬБА КРАСКАМИ И БРЫЗГИ (PAINTBALL SYSTEM)
+        // =========================================================================
+        // 16. СТАРТ И РЕСАЙЗ ОКНА
+        // =========================================================================
+        // 13. ЛОГИКА ДЕЙСТВИЙ ИГРОКА (УДАР МОЛОТКОМ / ПОСАДКА В АВТО / ВЫСТРЕЛ)
+        // =========================================================================
+        function handlePrimaryAction() {
+            if (state === GAME_STATES.STAGE1_SITE) {
+                swingAnim = 1.0;
+                if (mainPillar) {
+                    const dist = player.pos.distanceTo(new THREE.Vector3(0, player.pos.y, 1));
+                    if (dist < 3.4) {
+                        pillarHits++;
+                        sfx.playHammerHit(0.9 + pillarHits * 0.12);
+                        screenShake = 0.35;
+                        score += 50;
+                        spawnParticles(new THREE.Vector3(0, 1.6, 1.5), 0x80848a, 14, 4);
+
+                        // Меняем текстуру столба на более потрескавшуюся
+                        if (pillarHits === 1) mainPillar.material.map = textures.brick1;
+                        if (pillarHits === 2) mainPillar.material.map = textures.brick2;
+                        if (pillarHits === 3) mainPillar.material.map = textures.brick3;
+                        mainPillar.material.needsUpdate = true;
+
+                        updateHUD();
+                        if (pillarHits >= MAX_PILLAR_HITS) {
+                            triggerBuildingCollapse();
+                        }
+                    } else {
+                        sfx.playHammerHit(1.3);
+                    }
+                }
+            } else if (state === GAME_STATES.STAGE2_ESCAPE_RUN) {
+                if (getawayCar && player.pos.distanceTo(getawayCar.position) < 4.8) {
+                    setupStage2Driving();
+                }
+            } else if (state === GAME_STATES.STAGE3_BUILDING) {
+                if (!hasMarker && markerPickup && player.pos.distanceTo(markerPickup.position) < 3.8) {
+                    pickupPaintballMarker();
+                } else if (hallDoorUnlocked && !hallDoorOpen && hallDoorMesh && player.pos.distanceTo(hallDoorMesh.position) < 4.5) {
+                    openHallDoor();
+                } else if (hasMarker) {
+                    recoilAnim = 1.0;
+                    const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+                    const muzzlePos = camera.position.clone().addScaledVector(forward, 0.7);
+                    muzzlePos.y -= 0.12;
+                    shootPaintball(muzzlePos, forward, true);
+                }
+            } else if (state === GAME_STATES.STAGE4_ROOFTOP_BOSS) {
+                recoilAnim = 1.0;
+                const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+                const muzzlePos = camera.position.clone().addScaledVector(forward, 0.7);
+                muzzlePos.y -= 0.12;
+                shootPaintball(muzzlePos, forward, true);
+            }
+        }
+
+        function pickupPaintballMarker() {
+            hasMarker = true;
+            sfx.playPickup();
+            if (markerPickup) {
+                worldGroup.remove(markerPickup);
+                markerPickup = null;
+            }
+            markerMesh.visible = true;
+            document.getElementById('prompt-box').classList.add('hidden');
+            score += 150;
+
+            // Спавним первую волну полицейских со всех входов огромного здания
+            createPixelCop(-3, 15);
+            createPixelCop(3, 15);
+            createPixelCop(-18, -6);
+            createPixelCop(18, -6);
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 14. ОБНОВЛЕНИЕ HUD И ЭКРАНОВ
+        // =========================================================================
+        function updateHUD() {
+            const missionEl = document.getElementById('mission-text');
+            const subEl = document.getElementById('sub-objective');
+            const scoreEl = document.getElementById('score-text');
+            const hpBar = document.getElementById('health-bar');
+            const bossHpBar = document.getElementById('boss-hp-bar');
+
+            scoreEl.textContent = `ОЧКИ: ${score}`;
+            hpBar.style.width = `${Math.max(0, health)}%`;
+            hpBar.style.background = health > 40 ? '#22ee55' : '#ff3333';
+
+            if (state === GAME_STATES.STAGE1_SITE) {
+                missionEl.textContent = 'ЭТАП 1: СЛОМАЙ НЕСУЩИЙ СТОЛБ';
+                subEl.textContent = `УДАРОВ МОЛОТКОМ: ${pillarHits} / ${MAX_PILLAR_HITS}`;
+            } else if (state === GAME_STATES.STAGE1_COLLAPSE || state === GAME_STATES.STAGE2_ESCAPE_RUN) {
+                missionEl.textContent = 'ЭТАП 2: ПОБЕГ СО СТРОЙКИ!';
+                subEl.textContent = 'БЕГИ К КРАСНОЙ МАШИНЕ НА ВЫЕЗДЕ!';
+            } else if (state === GAME_STATES.STAGE2_DRIVING) {
+                const pct = Math.min(100, Math.floor((driveDistance / TARGET_DRIVE_DISTANCE) * 100));
+                missionEl.textContent = 'ПОГОНЯ ПО ТРАССЕ: УХОДИ ОТ КОПОВ!';
+                subEl.textContent = `ДО ОГРОМНОГО ЗДАНИЯ: ${pct}%`;
+            } else if (state === GAME_STATES.STAGE3_BUILDING) {
+                if (!hasMarker) {
+                    missionEl.textContent = 'ЭТАП 3: НАЙДИ ОРУЖИЕ В ЗДАНИИ';
+                    subEl.textContent = 'ВОЗЬМИ ПЕЙНТБОЛЬНЫЙ МАРКЕР СО СТОЛА';
+                } else if (!hallDoorUnlocked) {
+                    missionEl.textContent = 'ОТБЕЙ ПЕРВУЮ ВОЛНУ ПОЛИЦИИ!';
+                    subEl.textContent = `ЗАКРАШЕНО ПОЛИЦЕЙСКИХ: ${copsDefeated} / ${TARGET_COPS_WAVE1}`;
+                } else if (!hallDoorOpen) {
+                    missionEl.textContent = 'ЗАБЕГАЙ, ОТКРОЙ ДВЕРЬ И БЕГИ ДАЛЬШЕ!';
+                    subEl.textContent = 'ОТКРОЙ КРАСНУЮ ДВЕРЬ В КОНЦЕ ХОЛЛА';
+                } else {
+                    missionEl.textContent = 'БЕГИ В ЛИФТ В КОНЦЕ КОРИДОРА!';
+                    subEl.textContent = 'ЗАПРЫГИВАЙ В КАБИНУ ЛИФТА!';
+                }
+            } else if (state === GAME_STATES.STAGE3_ELEVATOR_CUTSCENE) {
+                missionEl.textContent = 'ЛИФТ ПОДНИМАЕТСЯ НА КРЫШУ!';
+                subEl.textContent = 'УСПЕЛ УЙТИ ОТ ТОЛПЫ ПОЛИЦИИ!';
+            } else if (state === GAME_STATES.STAGE4_ROOFTOP_BOSS || state === GAME_STATES.HELI_CRASH_CUTSCENE) {
+                missionEl.textContent = 'ФИНАЛ: КРЫША НЕБОСКРЁБА';
+                subEl.textContent = `ПРОЧНОСТЬ ВЕРТОЛЁТА: ${Math.max(0, Math.ceil(heliHP))}%`;
+                if (bossHpBar) {
+                    bossHpBar.style.width = `${Math.max(0, (heliHP / MAX_HELI_HP) * 100)}%`;
+                }
+            }
+        }
+
+        function endGame(victory, customTitle = null, customDesc = null) {
+            state = GAME_STATES.GAME_OVER;
+            sfx.stopSiren();
+            sfx.stopEngine();
+            sfx.stopRotor();
+
+            if (document.pointerLockElement === canvas) {
+                document.exitPointerLock();
+            }
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('mobile-controls').classList.add('hidden');
+            document.getElementById('alert-banner').classList.add('hidden');
+            document.getElementById('prompt-box').classList.add('hidden');
+            document.getElementById('boss-hud').classList.add('hidden');
+
+            const endScreen = document.getElementById('end-screen');
+            const titleEl = document.getElementById('end-title');
+            const descEl = document.getElementById('end-desc');
+            const finalScoreEl = document.getElementById('final-score');
+
+            if (victory) {
+                titleEl.textContent = customTitle || 'ПОБЕДА!';
+                titleEl.style.color = '#22ee55';
+                descEl.textContent = customDesc || 'Полицейский вертолёт сбит и рухнул с крыши! Ты совершил идеальный побег!';
+            } else {
+                titleEl.textContent = customTitle || 'ПОРАЖЕНИЕ!';
+                titleEl.style.color = '#ff3333';
+                descEl.textContent = customDesc || 'Полиция оказалась быстрее. Попробуй ещё раз!';
+            }
+
+            finalScoreEl.textContent = `ИТОГОВЫЙ СЧЁТ: ${score}`;
+            endScreen.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 15. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (PHYSICS, AI, ANIMATIONS)
+        // =========================================================================
+        let lastTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (state === GAME_STATES.MENU || state === GAME_STATES.GAME_OVER) {
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // 1. Обработка режимов движения и катсцен
+            if (state === GAME_STATES.STAGE2_DRIVING) {
+                updateDrivingStage(dt, now);
+            } else if (state === GAME_STATES.ARREST_CUTSCENE) {
+                updateArrestCutscene(dt);
+            } else if (state === GAME_STATES.STAGE3_ELEVATOR_CUTSCENE) {
+                updateElevatorCutscene(dt);
+            } else {
+                updatePlayerWalk(dt);
+            }
+
+            // 2. Анимации оружия/инструмента в руке
+            if (swingAnim > 0) {
+                swingAnim = Math.max(0, swingAnim - dt * 4.5);
+                const swingAngle = Math.sin(swingAnim * Math.PI) * 1.35;
+                hammerMesh.rotation.x = 0.2 - swingAngle;
+                hammerMesh.position.z = -0.52 - Math.sin(swingAnim * Math.PI) * 0.15;
+            }
+
+            if (recoilAnim > 0) {
+                recoilAnim = Math.max(0, recoilAnim - dt * 7);
+                markerMesh.position.z = -0.48 + Math.sin(recoilAnim * Math.PI) * 0.08;
+                markerMesh.rotation.x = Math.sin(recoilAnim * Math.PI) * 0.15;
+            }
+
+            // 3. Физика обрушения блоков
+            if (state === GAME_STATES.STAGE1_COLLAPSE || state === GAME_STATES.STAGE2_ESCAPE_RUN || state === GAME_STATES.ARREST_CUTSCENE) {
+                collapsibleBlocks.forEach(b => {
+                    if (b.position.y > 0.45) {
+                        b.userData.vel.y -= 16 * dt;
+                        b.position.addScaledVector(b.userData.vel, dt);
+                        b.rotation.x += b.userData.rotVel.x * dt;
+                        b.rotation.z += b.userData.rotVel.z * dt;
+                        if (b.position.y <= 0.45) {
+                            b.position.y = 0.45;
+                            b.userData.vel.set(0, 0, 0);
+                        }
+                    }
+                });
+            }
+
+            // 4. Вращение маркера на столе
+            if (markerPickup) {
+                markerPickup.rotation.y += dt * 2.5;
+                markerPickup.position.y = 1.35 + Math.sin(now * 0.005) * 0.08;
+            }
+
+            // 5. Подсказки взаимодействия
+            updateContextPrompts();
+
+            // 6. Мигалки полицейских машин и вертолёта
+            const flashRed = Math.floor(now / 160) % 2 === 0;
+            [...policeCars, ...chasePoliceCars].forEach(car => {
+                if (car.userData.redLight && car.userData.blueLight) {
+                    car.userData.redLight.material.color.setHex(flashRed ? 0xff1111 : 0x440000);
+                    car.userData.blueLight.material.color.setHex(!flashRed ? 0x1177ff : 0x001144);
+                }
+            });
+
+            if (helicopter) {
+                helicopter.userData.mainRotor.rotation.y += dt * 28;
+                helicopter.userData.tailRotor.rotation.x += dt * 35;
+                helicopter.userData.redLight.material.color.setHex(flashRed ? 0xff1111 : 0x440000);
+                helicopter.userData.blueLight.material.color.setHex(!flashRed ? 0x1177ff : 0x001144);
+
+                if (state === GAME_STATES.STAGE4_ROOFTOP_BOSS) {
+                    updateHelicopterBoss(dt, now);
+                } else if (state === GAME_STATES.HELI_CRASH_CUTSCENE) {
+                    updateHelicopterCrash(dt);
+                }
+            }
+
+            // 7. ИИ полицейских (бег и стрельба красками)
+            updatePoliceAI(dt);
+
+            // 8. Полёт шариков краски, ракет и частиц
+            updatePaintballsRocketsAndParticles(dt);
+
+            // 9. Тряска камеры
+            if (screenShake > 0) {
+                screenShake = Math.max(0, screenShake - dt * 1.8);
+                camera.position.x += (Math.random() - 0.5) * screenShake * 0.35;
+                camera.position.y += (Math.random() - 0.5) * screenShake * 0.35;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function updateArrestCutscene(dt) {
+            arrestTimer += dt;
+            hammerMesh.visible = false;
+
+            if (arrestTargetCar) {
+                const targetPos = arrestTargetCar.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+                player.pos.lerp(targetPos, dt * 2.2);
+                camera.position.copy(player.pos);
+                camera.lookAt(arrestTargetCar.position.x, 1.2, arrestTargetCar.position.z);
+            }
+
+            if (arrestTimer > 2.4) {
+                endGame(false, 'ТЕБЯ АРЕСТОВАЛИ!', 'Полицейские догнали тебя на стройке и посадили в патрульную машину!');
+            }
+        }
+
+        function updateElevatorCutscene(dt) {
+            elevatorCutsceneTimer += dt;
+
+            // Центрируем игрока внутри кабины лифта и разворачиваем лицом к коридору (yaw = Math.PI)
+            const cabinCenter = new THREE.Vector3(0, 1.7, -41.2);
+            player.pos.lerp(cabinCenter, dt * 4);
+            camera.position.copy(player.pos);
+
+            // Плавный разворот к дверям лифта, чтобы видеть бегущую толпу полицейских
+            const targetYaw = Math.PI;
+            player.yaw += (targetYaw - player.yaw) * dt * 4;
+            camera.rotation.set(0, player.yaw, 0);
+
+            // Закрываем створки лифта за 2.6 секунды прямо перед носом толпы!
+            if (elevatorLeftDoor && elevatorRightDoor) {
+                const closeProgress = Math.min(1, elevatorCutsceneTimer / 2.6);
+                elevatorLeftDoor.position.x = -3.3 + closeProgress * 2.15;
+                elevatorRightDoor.position.x = 3.3 - closeProgress * 2.15;
+            }
+
+            if (elevatorCutsceneTimer >= 2.6 && elevatorCutsceneTimer < 2.7) {
+                sfx.playElevatorRide();
+                document.getElementById('alert-banner').textContent = 'ДВЕРИ ЗАКРЫТЫ! ЕДЕМ НА КРЫШУ!';
+                updateHUD();
+            }
+
+            if (elevatorCutsceneTimer >= 4.8) {
+                setupStage4Rooftop();
+            }
+        }
+
+        function updateHelicopterBoss(dt, now) {
+            heliAngle += dt * 0.55;
+            const targetX = Math.sin(heliAngle) * 16;
+            const targetZ = -12 + Math.cos(heliAngle * 0.7) * 6;
+            const targetY = 9.0 + Math.sin(now * 0.0025) * 1.2;
+
+            helicopter.position.x += (targetX - helicopter.position.x) * dt * 1.8;
+            helicopter.position.y += (targetY - helicopter.position.y) * dt * 1.8;
+            helicopter.position.z += (targetZ - helicopter.position.z) * dt * 1.8;
+
+            helicopter.lookAt(player.pos.x, helicopter.position.y - 1.5, player.pos.z);
+
+            // Стрельба базуками
+            heliShootTimer -= dt;
+            if (heliShootTimer <= 0) {
+                heliShootTimer = 2.3;
+                fireHeliRocket();
+            }
+        }
+
+        function updateHelicopterCrash(dt) {
+            heliCrashTimer += dt;
+            helicopter.rotation.y += dt * 7;
+            helicopter.rotation.z += dt * 2.5;
+            helicopter.position.y -= 9.5 * dt;
+            helicopter.position.z -= 7.0 * dt;
+
+            if (Math.random() < 0.6) {
+                spawnParticles(helicopter.position, 0x222222, 3, 6);
+                spawnParticles(helicopter.position, 0xff5500, 2, 5);
+            }
+
+            if (heliCrashTimer > 2.8) {
+                sfx.playExplosion();
+                endGame(true, 'ВЕРТОЛЁТ УНИЧТОЖЕН!', 'Ты сбил полицейский вертолёт из пейнтбольного маркера, и он рухнул с крыши!');
+            }
+        }
+
+        function updatePlayerWalk(dt) {
+            let moveForward = 0;
+            let moveRight = 0;
+
+            if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+            moveForward -= joyInput.y;
+            moveRight += joyInput.x;
+
+            const forwardVec = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const rightVec = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+            const wishDir = new THREE.Vector3()
+                .addScaledVector(forwardVec, moveForward)
+                .addScaledVector(rightVec, moveRight);
+
+            if (wishDir.lengthSq() > 1) wishDir.normalize();
+
+            const speed = state === GAME_STATES.STAGE2_ESCAPE_RUN ? 8.6 : player.speed;
+            const nextX = player.pos.x + wishDir.x * speed * dt;
+            const nextZ = player.pos.z + wishDir.z * speed * dt;
+
+            // Проверка коллизий со стенами
+            if (!checkCollision(nextX, player.pos.z)) player.pos.x = nextX;
+            if (!checkCollision(player.pos.x, nextZ)) player.pos.z = nextZ;
+
+            // Гравитация и прыжок
+            player.vel.y -= 18 * dt;
+            player.pos.y += player.vel.y * dt;
+            if (player.pos.y <= 1.7) {
+                player.pos.y = 1.7;
+                player.vel.y = 0;
+                player.onGround = true;
+            }
+
+            // Покачивание камеры и инструмента при ходьбе
+            const isMoving = wishDir.lengthSq() > 0.05 && player.onGround;
+            const bob = isMoving ? Math.sin(performance.now() * 0.012) * 0.06 : 0;
+
+            camera.position.set(player.pos.x, player.pos.y + bob, player.pos.z);
+            camera.rotation.set(player.pitch, player.yaw, 0);
+            handGroup.position.y = bob * 0.4;
+
+            // Автоматическая посадка в машину при подходе вплотную
+            if (state === GAME_STATES.STAGE2_ESCAPE_RUN && getawayCar) {
+                if (player.pos.distanceTo(getawayCar.position) < 3.4) {
+                    setupStage2Driving();
+                }
+            }
+
+            // Этап 3: подбор маркера и вход в лифт
+            if (state === GAME_STATES.STAGE3_BUILDING) {
+                if (!hasMarker && markerPickup && player.pos.distanceTo(markerPickup.position) < 2.6) {
+                    pickupPaintballMarker();
+                }
+                // Если игрок зашёл внутрь кабины лифта (z < -39.2)
+                if (hallDoorOpen && player.pos.z < -39.2 && Math.abs(player.pos.x) < 2.3) {
+                    startElevatorCutscene();
+                }
+            }
+        }
+        function updateContextPrompts() {
+            const promptEl = document.getElementById('prompt-box');
+
+            if (state === GAME_STATES.STAGE1_SITE && mainPillar) {
+                const dist = player.pos.distanceTo(new THREE.Vector3(0, player.pos.y, 1));
+                if (dist < 3.4) {
+                    promptEl.textContent = '[ЛКМ / УДАР] СЛОМАТЬ НЕСУЩИЙ СТОЛБ';
+                    promptEl.classList.remove('hidden');
+                    return;
+                }
+            } else if (state === GAME_STATES.STAGE2_ESCAPE_RUN && getawayCar) {
+                if (player.pos.distanceTo(getawayCar.position) < 5.0) {
+                    promptEl.textContent = '[E / УДАР] СЕСТЬ В МАШИНУ!';
+                    promptEl.classList.remove('hidden');
+                    return;
+                }
+            } else if (state === GAME_STATES.STAGE3_BUILDING) {
+                if (!hasMarker && markerPickup && player.pos.distanceTo(markerPickup.position) < 4.0) {
+                    promptEl.textContent = '[E / УДАР] ВЗЯТЬ ПЕЙНТБОЛЬНЫЙ МАРКЕР';
+                    promptEl.classList.remove('hidden');
+                    return;
+                }
+                if (hallDoorUnlocked && !hallDoorOpen && hallDoorMesh && player.pos.distanceTo(hallDoorMesh.position) < 4.8) {
+                    promptEl.textContent = '[E / УДАР] ОТКРЫТЬ ДВЕРЬ К ЛИФТУ!';
+                    promptEl.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            promptEl.classList.add('hidden');
+        }
+
+        function updatePoliceAI(dt) {
+            // Спавн новых волн полицейских в большом здании (1-я волна)
+            if (state === GAME_STATES.STAGE3_BUILDING && hasMarker && !hallDoorUnlocked) {
+                spawnTimer -= dt;
+                if (spawnTimer <= 0 && cops.length < 5 && (copsDefeated + cops.length) < TARGET_COPS_WAVE1) {
+                    spawnTimer = 2.1;
+                    const spawnPoints = [
+                        [-3, 16], [3, 16],
+                        [-19, -5], [19, -5],
+                        [-19, -15], [19, -15]
+                    ];
+                    const pt = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+                    createPixelCop(pt[0], pt[1]);
+                }
+            }
+
+            for (let i = cops.length - 1; i >= 0; i--) {
+                const cop = cops[i];
+                const toPlayer = new THREE.Vector3().subVectors(player.pos, cop.position);
+                toPlayer.y = 0;
+                const dist = toPlayer.length();
+
+                if (dist > 0.1) {
+                    cop.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+                }
+
+                // На стройке: если полицейский коснулся игрока — арест!
+                if (state === GAME_STATES.STAGE2_ESCAPE_RUN && dist < 1.35) {
+                    triggerArrestCutscene();
+                    return;
+                }
+
+                // В катсцене лифта толпа полицейских бежит прямо к закрывающимся дверям
+                if (state === GAME_STATES.STAGE3_ELEVATOR_CUTSCENE) {
+                    if (cop.position.z > -38.1) {
+                        toPlayer.normalize();
+                        cop.position.addScaledVector(toPlayer, 6.2 * dt);
+                        cop.userData.walkPhase += dt * 15;
+                        cop.userData.leftLeg.rotation.x = Math.sin(cop.userData.walkPhase) * 0.75;
+                        cop.userData.rightLeg.rotation.x = -Math.sin(cop.userData.walkPhase) * 0.75;
+                    }
+                    continue;
+                }
+
+                // Движение к игроку
+                const stopDist = state === GAME_STATES.STAGE3_BUILDING ? 6.5 : 1.0;
+                if (dist > stopDist) {
+                    toPlayer.normalize();
+                    const moveSpeed = state === GAME_STATES.STAGE3_BUILDING ? 3.8 : 5.3;
+                    cop.position.addScaledVector(toPlayer, moveSpeed * dt);
+
+                    // Анимация бега
+                    cop.userData.walkPhase += dt * 11;
+                    cop.userData.leftLeg.rotation.x = Math.sin(cop.userData.walkPhase) * 0.6;
+                    cop.userData.rightLeg.rotation.x = -Math.sin(cop.userData.walkPhase) * 0.6;
+                }
+
+                // Стрельба красками на этапе большого здания
+                if (state === GAME_STATES.STAGE3_BUILDING && hasMarker && dist < 20) {
+                    cop.userData.shootCooldown -= dt;
+                    if (cop.userData.shootCooldown <= 0) {
+                        cop.userData.shootCooldown = 1.6 + Math.random() * 1.4;
+                        const aimOrigin = cop.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+                        const aimTarget = player.pos.clone().add(new THREE.Vector3(
+                            (Math.random() - 0.5) * 0.8,
+                            (Math.random() - 0.5) * 0.5,
+                            (Math.random() - 0.5) * 0.8
+                        ));
+                        const dir = aimTarget.sub(aimOrigin);
+                        shootPaintball(aimOrigin, dir, false);
+                    }
+                }
+            }
+        }
+
+        function updatePaintballsRocketsAndParticles(dt) {
+            // Шарики краски
+            for (let i = paintballs.length - 1; i >= 0; i--) {
+                const b = paintballs[i];
+                b.userData.vel.y -= 5.0 * dt;
+                b.position.addScaledVector(b.userData.vel, dt);
+                b.userData.life -= dt;
+
+                let hit = false;
+
+                if (b.userData.isPlayer) {
+                    // 1. Попадание в вертолёт на крыше
+                    if (state === GAME_STATES.STAGE4_ROOFTOP_BOSS && helicopter) {
+                        const distToHeli = b.position.distanceTo(helicopter.position);
+                        if (distToHeli < 3.4) {
+                            hit = true;
+                            sfx.playSplat();
+                            spawnParticles(b.position, b.userData.color, 12, 6);
+                            createPaintDecal(b.position, b.userData.color);
+                            heliHP -= 4;
+                            score += 35;
+                            updateHUD();
+
+                            if (heliHP <= 0) {
+                                state = GAME_STATES.HELI_CRASH_CUTSCENE;
+                                heliCrashTimer = 0;
+                                sfx.playExplosion();
+                                screenShake = 1.4;
+                                score += 1000;
+                                updateHUD();
+                            }
+                        }
+                    }
+
+                    // 2. Проверка попадания в полицейского
+                    if (!hit) {
+                        for (let j = cops.length - 1; j >= 0; j--) {
+                            const cop = cops[j];
+                            const dx = b.position.x - cop.position.x;
+                            const dz = b.position.z - cop.position.z;
+                            if (Math.hypot(dx, dz) < 0.75 && b.position.y > 0 && b.position.y < 2.2) {
+                                hit = true;
+                                sfx.playSplat();
+                                spawnParticles(b.position, b.userData.color, 10, 5);
+                                cop.userData.torso.material = new THREE.MeshLambertMaterial({ color: b.userData.color });
+                                cop.userData.hp--;
+                                score += 40;
+
+                                if (cop.userData.hp <= 0) {
+                                    spawnParticles(cop.position.clone().add(new THREE.Vector3(0, 1, 0)), b.userData.color, 20, 7);
+                                    worldGroup.remove(cop);
+                                    cops.splice(j, 1);
+                                    copsDefeated++;
+                                    score += 120;
+
+                                    // После уничтожения первой волны открывается возможность открыть дверь!
+                                    if (state === GAME_STATES.STAGE3_BUILDING && !hallDoorUnlocked && copsDefeated >= TARGET_COPS_WAVE1) {
+                                        hallDoorUnlocked = true;
+                                        const alertEl = document.getElementById('alert-banner');
+                                        alertEl.textContent = 'ЗАБЕГАЙ, ОТКРОЙ ДВЕРЬ И БЕГИ ДАЛЬШЕ!';
+                                        alertEl.classList.remove('hidden');
+                                    }
+                                    updateHUD();
+                                } else {
+                                    updateHUD();
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    // Проверка попадания в игрока
+                    if (b.position.distanceTo(player.pos) < 0.85) {
+                        hit = true;
+                        sfx.playSplat();
+                        addScreenPaintSplat(b.userData.color);
+                        health -= 11;
+                        screenShake = 0.25;
+                        updateHUD();
+                        if (health <= 0) {
+                            endGame(false, 'ТЕБЯ ЗАКРАСИЛИ!', 'Полицейские оказались метче в перестрелке. Попробуй ещё раз!');
+                            return;
+                        }
+                    }
+                }
+
+                // Столкновение с полом или стенами
+                if (!hit && (b.position.y <= 0.1 || checkCollision(b.position.x, b.position.z))) {
+                    hit = true;
+                    sfx.playSplat();
+                    createPaintDecal(b.position, b.userData.color);
+                    spawnParticles(b.position, b.userData.color, 6, 3.5);
+                }
+
+                if (hit || b.userData.life <= 0) {
+                    worldGroup.remove(b);
+                    paintballs.splice(i, 1);
+                }
+            }
+
+            // Ракеты вертолёта на крыше
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                const r = rockets[i];
+                r.position.addScaledVector(r.userData.vel, dt);
+                r.userData.life -= dt;
+
+                if (Math.random() < 0.7) {
+                    spawnParticles(r.position, 0xffaa00, 1, 2);
+                }
+
+                const hitGround = r.position.y <= 0.2;
+                const hitWall = checkCollision(r.position.x, r.position.z);
+                const hitPlayer = r.position.distanceTo(player.pos) < 1.3;
+
+                if (hitGround || hitWall || hitPlayer || r.userData.life <= 0) {
+                    sfx.playExplosion();
+                    screenShake = 0.75;
+                    spawnParticles(r.position, 0xff4500, 22, 9);
+                    spawnParticles(r.position, 0x333333, 14, 6);
+
+                    const blastDist = r.position.distanceTo(player.pos);
+                    if (blastDist < 4.5) {
+                        const dmg = Math.round((1 - blastDist / 4.5) * 32);
+                        health -= Math.max(8, dmg);
+                        addScreenPaintSplat(0xff3300);
+                        updateHUD();
+                        if (health <= 0) {
+                            endGame(false, 'ВЗРЫВ НА КРЫШЕ!', 'Ракета полицейского вертолёта накрыла тебя. Уворачивайся от залпов!');
+                            return;
+                        }
+                    }
+
+                    worldGroup.remove(r);
+                    rockets.splice(i, 1);
+                }
+            }
+
+            // Частицы
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.userData.vel.y -= 14 * dt;
+                p.position.addScaledVector(p.userData.vel, dt);
+                p.userData.life -= dt;
+                if (p.userData.life <= 0) {
+                    worldGroup.remove(p);
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
